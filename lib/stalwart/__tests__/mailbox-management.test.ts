@@ -98,6 +98,12 @@ describe('employee lifecycle payloads', () => {
 });
 
 describe('administrator mailbox signatures', () => {
+  it('rejects a stale state before a server that ignores ifInState can overwrite a signature', async () => {
+    const { manager, calls } = fixture();
+    await manager.authorize();
+    await expect(manager.saveSignature('employee', 'sig', 'v0', 'Old', 'Old')).rejects.toMatchObject({ status: 409 });
+    expect(calls.some(([method]) => method === 'Identity/set')).toBe(false);
+  });
   it('reads and updates the employee identity with an optimistic state guard', async () => {
     const { manager, calls } = fixture();
     await manager.authorize();

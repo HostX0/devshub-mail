@@ -116,6 +116,10 @@ export class MailboxManager {
     if (!current.identities.some(identity => identity.id === identityId)) {
       throw new MailboxAdminError(404, 'invalid_input', 'Choose an identity from this mailbox.');
     }
+    // Some servers accept stale Identity/set requests despite ifInState.
+    if (current.state !== state) {
+      throw new MailboxAdminError(409, 'mailbox_change_failed', 'Refresh the signature and retry.');
+    }
     const result = await this.call('Identity/set', {
       accountId: id, ifInState: state,
       update: { [identityId]: { htmlSignature: html, textSignature: text } },
