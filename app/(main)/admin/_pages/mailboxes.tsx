@@ -9,6 +9,8 @@ import { useAdminI18n } from '@/components/admin/use-admin-i18n';
 import { apiFetch } from '@/lib/browser-navigation';
 import type { MailboxRow, MailboxInput } from '@/lib/stalwart/mailbox-management';
 
+import { MailboxSignatures } from '@/components/admin/mailbox-signatures';
+
 const GiB = 1024 ** 3;
 type MailboxFailure = { code?: string; error?: string; status?: number };
 type Translate = (english: string, arabic: string) => string;
@@ -61,6 +63,7 @@ function failureText(failure: MailboxFailure, t: Translate): string {
 export function MailboxesPage() {
   const { t, dir } = useAdminI18n();
   const { confirm, dialogProps } = useConfirmDialog();
+  const [signatureMailbox, setSignatureMailbox] = useState<MailboxRow | null>(null);
   const [rows, setRows] = useState<MailboxRow[]>([]);
   const [domains, setDomains] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,9 +148,10 @@ export function MailboxesPage() {
       {!loading && !rows.length && <p className="text-sm text-muted-foreground">{t('There are no employee mailboxes available to manage. Administrator accounts are protected and are not listed here.', 'لا توجد صناديق موظفين متاحة للإدارة. حسابات الإدارة محمية ولا تظهر هنا.')}</p>}
       <div className="divide-y divide-border">{rows.map(row => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
         <div className="min-w-0"><p className="break-all font-medium" dir="ltr">{row.email}</p><p className="text-sm text-muted-foreground">{row.displayName} · {(row.quotaBytes / GiB).toLocaleString('en-US', { maximumFractionDigits: 3 })} {t('GiB', 'جيبيبايت')} · {row.disabled ? t('Disabled', 'معطّل') : t('Active', 'فعّال')}</p></div>
-        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => edit(row)} disabled={busy}>{t('Edit', 'تعديل')}</Button><Button size="sm" variant="outline" onClick={() => void change({ action: row.disabled ? 'enable' : 'disable', id: row.id })} disabled={busy}>{row.disabled ? t('Enable', 'تفعيل') : t('Disable', 'تعطيل')}</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(row)}>{t('Delete', 'حذف')}</Button></div>
+        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy || !!signatureMailbox} onClick={() => setSignatureMailbox(row)}>{t('Signatures', 'التواقيع')}</Button><Button size="sm" variant="outline" onClick={() => edit(row)} disabled={busy}>{t('Edit', 'تعديل')}</Button><Button size="sm" variant="outline" onClick={() => void change({ action: row.disabled ? 'enable' : 'disable', id: row.id })} disabled={busy}>{row.disabled ? t('Enable', 'تفعيل') : t('Disable', 'تعطيل')}</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(row)}>{t('Delete', 'حذف')}</Button></div>
       </div>)}</div>
     </section>
+    {signatureMailbox && <MailboxSignatures key={signatureMailbox.id} mailbox={signatureMailbox} onClose={() => setSignatureMailbox(null)} />}
     <ConfirmDialog {...dialogProps} />
   </div>;
 }

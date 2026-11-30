@@ -1481,7 +1481,12 @@ function LoginPageContent() {
         offerMobileHandoff();
         return;
       }
-      router.push('/');
+      // The authenticated effect owns the destination for a normal login,
+      // including redirect_after_login. A second push races that navigation.
+      if (isAddAccountMode) {
+        endSignInHold();
+        router.push('/');
+      }
     } else if (isMobileHandoff) {
       // Stale payload should never feed into a later retry's redirect.
       mobileHandoffPayloadRef.current = null;

@@ -13,6 +13,8 @@ function fixture(options: { deny?: boolean; target?: Record<string, unknown>; fa
     if (method === 'x:Domain/get') result = { list: [{ id: 'allowed', name: 'example.com' }, { id: 'other', name: 'other.com' }] };
     if (method === 'x:Account/query') result = { ids: ['employee', 'admin', 'outside'] };
     if (method === 'x:Account/get') result = { list: args.ids?.length === 1 ? [options.target ?? employee] : [employee, { ...employee, id: 'admin', roles: { '@type': 'Admin' } }, { ...employee, id: 'outside', domainId: 'other' }] };
+    if (method === 'Identity/get') result = { state: 'v1', list: [{ id: 'sig', email: 'employee@example.com', htmlSignature: '<b>Existing</b>', textSignature: 'Existing' }] };
+    if (method === 'Identity/set') result = { updated: { sig: null } };
     if (method === 'x:Account/set') result = options.failSet ? { notCreated: { employee: { type: 'invalidProperties', description: 'sensitive upstream message' } } } : args.create ? { created: { employee: { id: 'new' } } } : args.destroy ? { destroyed: args.destroy } : { updated: { employee: null } };
     return Response.json({ methodResponses: [[method, result, tag]] });
   });
@@ -92,5 +94,31 @@ describe('employee lifecycle payloads', () => {
   it('does not forward sensitive upstream failure descriptions', async () => {
     const { manager } = fixture({ failSet: true }); await manager.authorize();
     await expect(manager.mutate({ action: 'disable', id: 'employee' })).rejects.toMatchObject({ status: 409, code: 'mailbox_change_failed' });
+  });
+});
+
+describe('administrator mailbox signatures', () => {
+  it('reads and updates the employee identity with an optimistic state guard', async () => {
+    const { manager, calls } = fixture();
+    await manager.authorize();
+    const current = await manager.signatures('employee');
+    expect(current.identities[0].htmlSignature).toBe('<b>Existing</b>');
+    await manager.saveSignature('employee', 'sig', 'v1', '<b>New</b>', 'New');
+    expect(calls.find(([method]) => method === 'Identity/set')?.[1]).toEqual({
+      accountId: 'employee', ifInState: 'v1',
+      update: { sig: { htmlSignature: '<b>New</b>', textSignature: 'New' } },
+    });
+  });
+  it('rejects an identity outside the selected mailbox before writing', async () => {
+    const { manager, calls } = fixture();
+    await manager.authorize();
+    await expect(manager.saveSignature('employee', 'other', 'v1', '', '')).rejects.toMatchObject({ status: 404 });
+    expect(calls.some(([method]) => method === 'Identity/set')).toBe(false);
+  });
+  it('rejects mailboxes outside the administrator domain scope', async () => {
+    const { manager, calls } = fixture();
+    await manager.authorize();
+    await expect(manager.signatures('outside')).rejects.toMatchObject({ status: 404 });
+    expect(calls.some(([method]) => method === 'Identity/get')).toBe(false);
   });
 });

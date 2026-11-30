@@ -59,8 +59,9 @@ export class MailboxManager {
     return res.json();
   }
   private async call(method: string, args: Obj): Promise<Obj> {
-    const response = await this.request('/jmap/', { using: ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap'], methodCalls: [[method, { accountId: this.accountId, ...args }, 'mailboxes']] });
+    const response = await this.request('/jmap/', { using: ['urn:ietf:params:jmap:core', 'urn:stalwart:jmap', 'urn:ietf:params:jmap:submission'], methodCalls: [[method, { accountId: this.accountId, ...args }, 'mailboxes']] });
     const first = (response.methodResponses as [string, Obj, string][] | undefined)?.[0];
+    if (first?.[0] === 'error' && first[1].type === 'stateMismatch') throw new MailboxAdminError(409, 'mailbox_change_failed', 'The signature changed. Reload before saving.');
     if (first?.[0] === 'error' && first[1].type === 'unknownMethod') throw new MailboxAdminError(501, 'unsupported_server', 'Employee mailbox management requires Stalwart 1.1 or newer.');
     if (!first || first[0] !== method) throw new MailboxAdminError(403, 'permission_denied', 'This operation requires Stalwart super-admin permission.');
     const result = first[1];
@@ -97,6 +98,32 @@ export class MailboxManager {
     return { domains: this.domains.map(d => d.name), mailboxes: (await this.accounts()).map(a => ({
       id: a.id, email: `${a.name}@${this.domains.find(d => d.id === a.domainId)!.name}`, displayName: String(a.description ?? ''), quotaBytes: Number(a.quotas?.maxDiskQuota ?? 0), disabled: disabled(a),
     })) };
+  }
+  async signatures(id: string) {
+    const target = (await this.accounts()).find(account => account.id === id);
+    if (!target) throw new MailboxAdminError(404, 'protected_account', 'Choose an available employee mailbox.');
+    const result = await this.call('Identity/get', { accountId: target.id });
+    return {
+      state: result.state,
+      identities: (result.list as Obj[] ?? []).map(identity => ({
+        id: identity.id, email: identity.email, name: identity.name,
+        htmlSignature: identity.htmlSignature ?? '', textSignature: identity.textSignature ?? '',
+      })),
+    };
+  }
+  async saveSignature(id: string, identityId: string, state: string, html: string, text: string) {
+    const current = await this.signatures(id);
+    if (!current.identities.some(identity => identity.id === identityId)) {
+      throw new MailboxAdminError(404, 'invalid_input', 'Choose an identity from this mailbox.');
+    }
+    const result = await this.call('Identity/set', {
+      accountId: id, ifInState: state,
+      update: { [identityId]: { htmlSignature: html, textSignature: text } },
+    });
+    if (!isObject(result.updated) || !Object.hasOwn(result.updated, identityId)) {
+      throw new MailboxAdminError(409, 'mailbox_change_failed', 'Refresh the signature and retry.');
+    }
+    return this.signatures(id);
   }
   async mutate(input: MailboxInput): Promise<{ id: string; email?: string }> {
     if (input.action === 'create') {
