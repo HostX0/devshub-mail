@@ -33,7 +33,7 @@ describe('branded signature detail editing', () => {
     const changed = vi.fn();
     render(<SignatureTemplateFields html={original} disabled={false} onChange={changed} />);
     fireEvent.change(screen.getByLabelText('Link destination 3'), { target: { value: 'mailto:new@example.com' } });
-    expect(changed.mock.calls.at(-1)![0]).toContain('href="mailto:new@example.com"');
+    expect(new DOMParser().parseFromString(changed.mock.calls.at(-1)![0], 'text/html').querySelector('a')?.getAttribute('href')).toBe('mailto:new@example.com');
     fireEvent.change(screen.getByLabelText('Link destination 3'), { target: { value: 'javascript:alert(1)' } });
     expect(changed.mock.calls.at(-1)![0]).not.toContain('javascript:');
   });

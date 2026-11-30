@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { sanitizeSignatureHtml, sanitizeSignatureHtmlForDisplay } from '@/lib/email-sanitization';
 import { textFromSignatureHtml } from '@/components/identity/signature-editor';
+import { compactSignatureHtml } from '@/lib/compact-signature-html';
 import { useAdminI18n } from './use-admin-i18n';
 
 type Field = { node: Text | HTMLAnchorElement; kind: 'text' | 'link'; value: string };
@@ -34,7 +35,7 @@ export function SignatureTemplateFields({ html, disabled, onChange }: {
     if (field.kind === 'text') field.node.textContent = value;
     else (field.node as HTMLAnchorElement).setAttribute('href', value);
     setFields(current => current.map((item, i) => i === index ? { ...item, value } : item));
-    const result = sanitizeSignatureHtml(documentRef.current!.body.innerHTML);
+    const result = compactSignatureHtml(documentRef.current!.body.innerHTML);
     emitted.current = result;
     onChange(result, textFromSignatureHtml(result));
   }

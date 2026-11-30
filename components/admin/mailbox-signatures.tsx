@@ -50,7 +50,9 @@ export function MailboxSignatures({ mailbox, onClose, onSaved }: { mailbox: Mail
 
   const original = data?.identities.find(identity => identity.id === selected);
   const dirty = !!original && (html !== original.htmlSignature || text !== original.textSignature);
-  const tooLarge = signatureBytes(html, text, false) > SIGNATURE_MAX_BYTES;
+  const preserveLayout = /<(?:table|img)\b/i.test(html);
+  const bytes = preserveLayout ? Math.max(new TextEncoder().encode(html).length, new TextEncoder().encode(text).length) : signatureBytes(html, text, false);
+  const tooLarge = bytes > SIGNATURE_MAX_BYTES;
 
   async function save() {
     if (!data || !original || busy) return;
@@ -91,7 +93,7 @@ export function MailboxSignatures({ mailbox, onClose, onSaved }: { mailbox: Mail
       <CopyMailboxSignature disabled={busy} onCopy={source => {
         setHtml(source.htmlSignature); setText(source.textSignature); setSaved(false); setError('');
       }} />
-      {/<(?:table|img)\b/i.test(html) ? <>
+      {preserveLayout ? <>
         <SignatureTemplateFields html={html} disabled={busy} onChange={(nextHtml, nextText) => {
           setHtml(nextHtml); setText(nextText); setSaved(false);
         }} />
