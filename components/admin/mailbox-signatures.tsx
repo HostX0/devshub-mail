@@ -10,7 +10,7 @@ import type { MailboxRow } from '@/lib/stalwart/mailbox-management';
 type Signature = { id: string; email: string; name: string; htmlSignature: string; textSignature: string };
 type Signatures = { state: string; identities: Signature[] };
 
-export function MailboxSignatures({ mailbox, onClose }: { mailbox: MailboxRow; onClose: () => void }) {
+export function MailboxSignatures({ mailbox, onClose, onSaved }: { mailbox: MailboxRow; onClose: () => void; onSaved?: (data: Signatures) => void }) {
   const { t } = useAdminI18n();
   const [data, setData] = useState<Signatures | null>(null);
   const [selected, setSelected] = useState('');
@@ -67,6 +67,7 @@ export function MailboxSignatures({ mailbox, onClose }: { mailbox: MailboxRow; o
       const updated = result.identities.find(identity => identity.id === selected);
       if (updated) select(updated);
       setSaved(true);
+      onSaved?.(result);
     } catch {
       setError(t('Could not save. Check the signature size, or reload if another person changed it.', 'تعذّر الحفظ. تحقّق من حجم التوقيع، أو أعد تحميله إذا عدّله شخص آخر.'));
     } finally { setBusy(false); }

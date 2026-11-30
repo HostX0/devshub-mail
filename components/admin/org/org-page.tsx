@@ -138,18 +138,20 @@ export function RestrictionRow({ draft, def }: { draft: OrgPolicyDraft; def: Res
  * The frame of an Organisation page: title and the one sentence on what it
  * does for users, the scope bar, messages, and the save bar.
  */
-export function OrgPage({ pageId, draft, children, scoped = true }: {
+export function OrgPage({ pageId, draft, children, scoped = true, beforePolicy }: {
   pageId: AdminPageId;
   draft: OrgPolicyDraft;
   children: ReactNode;
   /** Pages whose settings can be set per scope show the scope bar. */
   scoped?: boolean;
+  beforePolicy?: ReactNode;
 }) {
   const tr = useCoreAdminI18n();
   const page = adminPageDef(pageId);
   return (
     <div>
       <AdminPageHeader title={tr(page.label)} description={tr(page.description)} />
+      {beforePolicy && <div className="mb-10">{beforePolicy}</div>}
       {draft.loading ? (
         <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
           <Loader2 className="me-2 h-4 w-4 animate-spin" />{' '}{tr("Loading")}{' '}</div>
