@@ -6,6 +6,8 @@ import { useAdminI18n } from '@/components/admin/use-admin-i18n';
 import { Button } from '@/components/ui/button';
 import { SignatureEditor, signatureBytes, SIGNATURE_MAX_BYTES } from '@/components/identity/signature-editor';
 import type { MailboxRow } from '@/lib/stalwart/mailbox-management';
+import { CopyMailboxSignature } from './copy-mailbox-signature';
+import { SignatureTemplateFields } from './signature-template-fields';
 
 type Signature = { id: string; email: string; name: string; htmlSignature: string; textSignature: string };
 type Signatures = { state: string; identities: Signature[] };
@@ -86,11 +88,19 @@ export function MailboxSignatures({ mailbox, onClose, onSaved }: { mailbox: Mail
           {data.identities.map(identity => <option key={identity.id} value={identity.id}>{identity.email}</option>)}
         </select>
       </label>
-      <SignatureEditor html={html} text={text} plainOnly={false} disabled={busy} onChange={change => {
+      <CopyMailboxSignature disabled={busy} onCopy={source => {
+        setHtml(source.htmlSignature); setText(source.textSignature); setSaved(false); setError('');
+      }} />
+      {/<(?:table|img)\b/i.test(html) ? <>
+        <SignatureTemplateFields html={html} disabled={busy} onChange={(nextHtml, nextText) => {
+          setHtml(nextHtml); setText(nextText); setSaved(false);
+        }} />
+        {tooLarge && <p role="alert" className="text-destructive">{t('The signature is too long. Shorten the details before saving.', 'التوقيع تجاوز الحجم المسموح. اختصر التفاصيل قبل الحفظ.')}</p>}
+      </> : <SignatureEditor html={html} text={text} plainOnly={false} disabled={busy} onChange={change => {
         if (change.htmlSignature !== undefined) setHtml(change.htmlSignature);
         if (change.textSignature !== undefined) setText(change.textSignature);
         setSaved(false);
-      }} />
+      }} />}
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void save()} disabled={busy || !dirty || tooLarge}>{t('Save signature', 'حفظ التوقيع')}</Button>
         <Button variant="outline" disabled={busy} onClick={() => { setHtml(''); setText(''); setSaved(false); }}>{t('Clear signature', 'مسح التوقيع')}</Button>
