@@ -81,3 +81,8 @@ using response status and CORS headers before telling a user they are blocked or
 the password is wrong.
 
 Regression check: `node --test deploy/test-browser-jmap.mjs`.
+
+For a deployment whose default language is Arabic, set `Accept-Language: ar`
+at the edge only when the user has no `NEXT_LOCALE` cookie, on all application
+routes. Restricting that default to `/login` means a direct mailbox reload can
+revert to English. An explicit saved language must keep precedence.

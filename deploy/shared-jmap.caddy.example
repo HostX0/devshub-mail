@@ -15,8 +15,10 @@ mail.example.test {
 # THAT host's existing block (do not duplicate it). This changes the response
 # only for the new webmail origin, preserving the original client's origin.
 # @additional_webmail header Origin https://webmail.example.test
-# header @additional_webmail {
-#     Access-Control-Allow-Origin https://webmail.example.test
-#     +Vary Origin
-#     defer
+# reverse_proxy @additional_webmail 127.0.0.1:8180 {
+#     header_down Access-Control-Allow-Origin https://webmail.example.test
+#     header_down +Vary Origin
 # }
+# reverse_proxy 127.0.0.1:8180
+# Replace the block's existing unconditional reverse_proxy with these two
+# routes. The exact-Origin route must precede its original fallback.

@@ -28,7 +28,7 @@ export async function checkBrowserJmap({sessionUrl, webmailOrigin, allowedOrigin
     // Never forward credentials through redirects, including same-host redirects.
     const response = await fetchImpl(target.href, {...options, redirect: 'error', signal: AbortSignal.timeout(15000)});
     if (!response.ok) throw new Error(`JMAP ${options.method || 'GET'} returned HTTP ${response.status}.`);
-    allowOrigin(response, origin, options.method || 'GET');
+    allowOrigin(response, origin, `${options.method || 'GET'} ${target.origin}`);
     return response;
   };
   const preflight = async (url, method, headers) => {
