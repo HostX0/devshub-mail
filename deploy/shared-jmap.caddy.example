@@ -1,0 +1,22 @@
+# Replace both example hosts. Keep this alongside the operator's existing edge
+# configuration; never run another Caddy listener on an occupied port 80/443.
+mail.example.test {
+    rewrite /.well-known/jmap /jmap/session
+    reverse_proxy 127.0.0.1:8180 {
+        # Set replaces the upstream value. Do NOT also add a '-' deletion of
+        # this header: Caddy applies deletion after setting and removes it.
+        header_down Access-Control-Allow-Origin https://webmail.example.test
+        header_down Access-Control-Allow-Headers "Authorization, Content-Type, Accept, X-Requested-With"
+        header_down Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS"
+    }
+}
+
+# If the JMAP session advertises another existing mail host, add this inside
+# THAT host's existing block (do not duplicate it). This changes the response
+# only for the new webmail origin, preserving the original client's origin.
+# @additional_webmail header Origin https://webmail.example.test
+# header @additional_webmail {
+#     Access-Control-Allow-Origin https://webmail.example.test
+#     +Vary Origin
+#     defer
+# }

@@ -19,3 +19,50 @@ Changes to those privileged entrypoints require a maintainer to install the revi
 GitHub concurrency and `/run/lock/company-mail-deploy.lock` serialize releases. A manual server build should take that same lock, or finish before a branch push. GitHub's Re-run jobs control retries a failed deployment. The last successful revision is recorded in `/srv/alahmad-mail/ci/last-success.json`; service and state backups live in `/srv/alahmad-mail/private/ci-*`. State backups are retained for recovery and are never automatically restored over newer account changes.
 
 Run `python3 deploy/test-company-deploy.py`, `bash -n deploy/company-build.sh`, and `sh -n deploy/company-ssh.sh` to check deployment boundaries and shell syntax without building or restarting webmail. Use the restricted key with SSH command `status` to check connectivity without deploying.
+
+## Independent webmail on a shared mail server
+
+A separate company instance needs its own service port, writable state directory,
+session secret and administrator password. Configure `MAILBOX_ADMIN_DOMAINS` to
+that company's domains only; do not expose the shared Stalwart operator password
+as the company's webmail administrator password. Preserve the existing mail
+service and its public URL. The JMAP session can advertise the existing server's
+API/download/upload URLs even when discovery uses the new mail hostname.
+
+Use `shared-jmap.caddy.example` for an additional webmail origin. Caddy's
+`header_down Access-Control-Allow-Origin <origin>` replaces the upstream value;
+do not combine it with `header_down -Access-Control-Allow-Origin`. Deletion wins
+and the resulting HTTP 200/204 response has no CORS permission. Server-side login
+checks still pass in that state while every browser login fails. Use exact
+origins, not `*`, and preserve CORS for the original webmail client. Check both the
+new discovery host and every advertised JMAP origin. For shared-origin responses,
+include `Vary: Origin` so a cache cannot reuse another origin's header.
+
+Validate the existing complete Caddy configuration before a graceful reload.
+Then run this read-only header check (Node 20+, no npm install required):
+
+```sh
+node deploy/check-browser-jmap.mjs \
+  https://mail.example.test/jmap/session \
+  https://webmail.example.test \
+  https://existing-mail.example.test
+```
+
+For the authenticated check, provide `JMAP_CHECK_USERNAME` and
+`JMAP_CHECK_PASSWORD` through the operator's protected environment. Never put the
+password in command arguments, Git, CI logs or screenshots. The check performs
+an authenticated session read and `Core/echo`; it does not send mail or change
+mailbox data. Credentials are never sent to an advertised origin unless that
+origin is explicitly listed, and redirects are rejected. Without credentials the
+output explicitly says that authentication was not checked.
+
+Before considering the release complete, use a real browser on the public
+webmail origin: sign in to a synthetic/owned mailbox, open its inbox and an
+existing message, open compose and verify its signature, then sign out. Confirm
+that the original company website/webmail remain healthy. An HTTP session check
+is not evidence that browser CORS, content security policy, discovery URLs and
+client-side requests work together. Browser network errors should be diagnosed
+using response status and CORS headers before telling a user they are blocked or
+the password is wrong.
+
+Regression check: `node --test deploy/test-browser-jmap.mjs`.
