@@ -9,6 +9,8 @@ import { ErrorReportingRoot } from "@/components/error/error-reporting-root";
 import { ThemeColorSync } from "@/components/theme-color-sync";
 import { IosViewportHeal } from "@/components/ios-viewport-heal";
 import { configManager } from "@/lib/admin/config-manager";
+import { loginDefaultThemeCss } from "@/lib/admin/login-theme";
+import { LoginDefaultTheme } from "@/components/auth/login-default-theme";
 import {
   brandPaletteCss,
   matchDomainBranding,
@@ -300,6 +302,7 @@ export default async function RootLayout({
   let nonce: string | undefined;
   let themeColorConfigured: boolean;
   let paletteCss = "";
+  let loginThemeCss = "";
   let backdropCss = "";
   let backdropAttrs: Record<string, string> = {};
   if (IS_LITE) {
@@ -317,6 +320,10 @@ export default async function RootLayout({
     nonce = (await headers()).get("x-nonce") ?? "";
     themeColorConfigured = await hasExplicitThemeColor();
     paletteCss = await brandPaletteStyle();
+    const pathname = (await headers()).get("x-pathname") || "";
+    if (/(?:^|\/)login\/?$/.test(pathname)) {
+      loginThemeCss = await loginDefaultThemeCss(pathname, configManager.getPolicy().themePolicy);
+    }
     const backdrop = await loginBackdrop();
     backdropCss = loginBackdropCss(backdrop, withBasePath);
     backdropAttrs = loginBackdropAttributes(backdrop);
@@ -332,6 +339,9 @@ export default async function RootLayout({
         <meta name="apple-mobile-web-app-title" content={appName} />
         {parentOrigin && (
           <meta name="parent-origin" content={parentOrigin} />
+        )}
+        {loginThemeCss && (
+          <LoginDefaultTheme css={loginThemeCss} nonce={nonce} />
         )}
         {paletteCss && (
           <style id="brand-palette" nonce={nonce} dangerouslySetInnerHTML={{ __html: paletteCss }} />

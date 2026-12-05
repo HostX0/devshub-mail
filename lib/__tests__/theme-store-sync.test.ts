@@ -23,6 +23,8 @@ vi.mock('@/lib/plugin-storage', () => ({
 }));
 
 import { useThemeStore } from '@/stores/theme-store';
+import { usePolicyStore } from '@/stores/policy-store';
+import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 import { pluginStorage } from '@/lib/plugin-storage';
 import type { InstalledTheme } from '@/lib/plugin-types';
 
@@ -34,6 +36,9 @@ const CORP: InstalledTheme = {
 
 beforeEach(() => {
   serverThemes.themes = [];
+  usePolicyStore.setState({policy: {...DEFAULT_POLICY, themePolicy: {...DEFAULT_THEME_POLICY}}, loaded: false});
+  useThemeStore.setState({seasonalAuto: true, preferredThemeId: null});
+  document.getElementById('active-theme')?.remove();
   const builtIns = useThemeStore.getState().installedThemes.filter((t) => t.builtIn);
   useThemeStore.setState({ installedThemes: [...builtIns, CORP], activeThemeId: 'corp' });
 });
@@ -107,5 +112,34 @@ describe('server theme sync with skins', () => {
     await useThemeStore.getState().syncServerThemes();
 
     await vi.waitFor(() => expect(document.getElementById('active-theme-skin')?.textContent).toContain('border-radius'));
+  });
+});
+
+
+describe('operator default after asynchronous theme download', () => {
+  function setDefault() {
+    useThemeStore.setState(s => ({installedThemes: s.installedThemes.filter(t => t.builtIn), activeThemeId: null, seasonalAuto: true, preferredThemeId: null}));
+    usePolicyStore.setState({policy: {...DEFAULT_POLICY, themePolicy: {...DEFAULT_THEME_POLICY, defaultThemeId: 'ocean'}}, loaded: true});
+    serverThemes.themes = [{id: 'ocean', name: 'Ocean', version: '1.0.0', author: 'IT', variants: ['light', 'dark'], forceEnabled: false}];
+    assets['/api/admin/themes/ocean/css'] = ':root{--color-primary:#486aa6}';
+  }
+  it('applies a newly downloaded default immediately without another reload', async () => {
+    setDefault();
+    await useThemeStore.getState().syncServerThemes();
+    expect(useThemeStore.getState().activeThemeId).toBe('ocean');
+    expect(document.getElementById('active-theme')?.textContent).toContain('#486aa6');
+  });
+  it('does not replace an explicitly chosen none', async () => {
+    setDefault();
+    useThemeStore.getState().activateTheme(null);
+    useThemeStore.getState().initializeTheme();
+    await useThemeStore.getState().syncServerThemes();
+    expect(useThemeStore.getState().activeThemeId).toBeNull();
+  });
+  it('does not replace an explicit user theme', async () => {
+    setDefault();
+    useThemeStore.getState().activateTheme('builtin-nord');
+    await useThemeStore.getState().syncServerThemes();
+    expect(useThemeStore.getState().activeThemeId).toBe('builtin-nord');
   });
 });

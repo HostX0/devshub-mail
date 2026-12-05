@@ -153,7 +153,7 @@ export const useThemeStore = create<ThemeState>()(
         // Determine effective theme: forced theme > user choice > policy default > none
         const forcedThemeId = getForcedThemeId(installedThemes);
         let effectiveThemeId = forcedThemeId ?? activeThemeId;
-        if (!effectiveThemeId) {
+        if (!effectiveThemeId && get().seasonalAuto) {
           const policyState = usePolicyStore.getState();
           const tp = policyState.policy.themePolicy;
           if (tp?.defaultThemeId) {
@@ -384,7 +384,7 @@ export const useThemeStore = create<ThemeState>()(
       applySeasonalTheme: () => {
         const { seasonalAuto, preferredThemeId, activeThemeId } = get();
         if (!seasonalAuto) return;
-        const next = seasonalThemeId(new Date()) ?? preferredThemeId;
+        const next = seasonalThemeId(new Date()) ?? preferredThemeId ?? usePolicyStore.getState().policy.themePolicy?.defaultThemeId ?? null;
         if (next !== activeThemeId) get().activateTheme(next, { automatic: true });
       },
 
@@ -405,6 +405,7 @@ export const useThemeStore = create<ThemeState>()(
             if (!data?.themes || !Array.isArray(data.themes)) return;
 
             const serverThemes = data.themes;
+            const appliedThemeIds = new Set<string>();
 
             for (const st of serverThemes) {
               const local = get().installedThemes.find(t => t.id === st.id);
@@ -489,6 +490,7 @@ export const useThemeStore = create<ThemeState>()(
                 // Re-apply if active
                 if (get().activeThemeId === st.id) {
                   applyCustomThemeCSS(updatedTheme, get().resolvedTheme);
+                  appliedThemeIds.add(st.id);
                 }
               }
             }
@@ -520,13 +522,22 @@ export const useThemeStore = create<ThemeState>()(
               installedThemes: dedupeInstalledThemes(state.installedThemes),
             }));
 
-            const forcedThemeId = getForcedThemeId(get().installedThemes);
-            if (forcedThemeId && get().activeThemeId !== forcedThemeId) {
-              const forcedTheme = get().installedThemes.find((theme) => theme.id === forcedThemeId);
-              if (forcedTheme) {
-                applyCustomThemeCSS(forcedTheme, get().resolvedTheme);
-                set({ activeThemeId: forcedThemeId });
-              }
+            // First-time server themes arrive after initializeTheme. Apply the
+            // now-downloaded active/default CSS, not only a forced theme. A user
+            // who explicitly chose "none" has seasonalAuto=false and keeps it.
+            const state = get();
+            const forcedThemeId = getForcedThemeId(state.installedThemes);
+            const defaultId = state.seasonalAuto
+              ? usePolicyStore.getState().policy.themePolicy?.defaultThemeId
+              : null;
+            const automaticDefault = state.seasonalAuto && !state.preferredThemeId && !seasonalThemeId(new Date())
+              ? defaultId
+              : null;
+            const effectiveId = forcedThemeId ?? automaticDefault ?? state.activeThemeId ?? defaultId;
+            const effective = state.installedThemes.find((theme) => theme.id === effectiveId);
+            if (effective) {
+              if (!appliedThemeIds.has(effective.id)) applyCustomThemeCSS(effective, state.resolvedTheme);
+              set({ activeThemeId: effective.id });
             }
           } catch {
             console.warn('[theme-store] Server theme sync failed');
@@ -718,7 +729,10 @@ async function downloadThemeAsset(theme: ServerThemeInfo, kind: 'css' | 'skin'):
 // The policy arrives after this store has rehydrated (and again in full once
 // signed in), so its color mode applies whenever it changes (#1280).
 usePolicyStore.subscribe((state, prev) => {
-  if (state.policy !== prev.policy) useThemeStore.getState().applyColorModePolicy();
+  if (state.policy !== prev.policy) {
+    useThemeStore.getState().applyColorModePolicy();
+    useThemeStore.getState().applySeasonalTheme();
+  }
 });
 
 // Plugins hear about every change of scheme or theme, whichever path made it

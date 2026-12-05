@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { seasonalThemeId } from '../seasonal-themes';
 import { useThemeStore } from '@/stores/theme-store';
 import { usePolicyStore } from '@/stores/policy-store';
-import { DEFAULT_POLICY } from '@/lib/admin/types';
+import { DEFAULT_POLICY, DEFAULT_THEME_POLICY } from '@/lib/admin/types';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 
 beforeEach(() => {
@@ -71,4 +71,14 @@ describe('occasion selection', () => {
     view.unmount();
     expect(cancel).toHaveBeenCalledWith(midnightTimer);
   });
+});
+
+
+it('returns to the operator default after an occasion ends, without making it a user choice', () => {
+  vi.setSystemTime(new Date(2026, 10, 1, 9, 0));
+  usePolicyStore.setState({policy: {...DEFAULT_POLICY, themePolicy: {...DEFAULT_THEME_POLICY, defaultThemeId: 'builtin-nord'}}, loaded: true});
+  useThemeStore.getState().applySeasonalTheme();
+  expect(useThemeStore.getState().activeThemeId).toBe('builtin-nord');
+  expect(useThemeStore.getState().preferredThemeId).toBeNull();
+  expect(useThemeStore.getState().seasonalAuto).toBe(true);
 });
