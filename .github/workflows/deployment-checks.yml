@@ -1,0 +1,29 @@
+name: "CI: Deployment checks"
+
+on:
+  push:
+    branches: [main]
+    paths: ['deploy/**', '.github/workflows/deployment-checks.yml']
+  pull_request:
+    paths: ['deploy/**', '.github/workflows/deployment-checks.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Browser JMAP and deployment boundary regressions
+        run: |
+          node --test deploy/test-browser-jmap.mjs
+          python3 deploy/test-company-deploy.py
+          bash -n deploy/company-build.sh
+          sh -n deploy/company-ssh.sh
