@@ -29,6 +29,21 @@ as the company's webmail administrator password. Preserve the existing mail
 service and its public URL. The JMAP session can advertise the existing server's
 API/download/upload URLs even when discovery uses the new mail hostname.
 
+For independent administrator sign-in use `STALWART_ADMIN_ACCESS=password`, not
+`off`. `off` also blocks the mailbox administration routes; a successful admin
+password form alone does not prove employee management works. Set
+`STALWART_MAILBOX_ADMIN_CREDENTIALS_FILE` to an absolute, regular, non-symlink JSON
+file owned by the service user, mode `0600`, containing `serverUrl`, `username`
+and `password`. The `serverUrl` must be the HTTPS origin matching that instance's
+configured `JMAP_SERVER_URL` (no path, query, or embedded credentials). Reusing a
+credentials file from another company without updating its URL fails the trusted
+server check. Keep the shared operator credential private on the server.
+
+After signing in at `/admin/login`, open `/admin/mailboxes`: verify that it lists
+only the intended domains and mailbox addresses, and that a mailbox's signatures
+can be read and saved. Test with an owned/synthetic identity. Do not hand the
+administrator a login link until these normal management operations work.
+
 Use `shared-jmap.caddy.example` for an additional webmail origin. Caddy's
 `header_down Access-Control-Allow-Origin <origin>` replaces the upstream value;
 do not combine it with `header_down -Access-Control-Allow-Origin`. Deletion wins
