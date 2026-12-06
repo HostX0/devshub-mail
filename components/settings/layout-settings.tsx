@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Folder } from '@/components/icons';
-import { useSettingsStore, effectiveMailLayout, type ToolbarPosition, type MailLayout, type InterfaceLayout } from '@/stores/settings-store';
+import { useSettingsStore, effectiveMailLayout, type ToolbarPosition, type InterfaceLayout } from '@/stores/settings-store';
 import { SettingsSection, SettingItem, RadioGroup, ToggleSwitch } from './settings-section';
 import { LayoutPreview, useOptionPreview } from './layout-preview';
 import { cn, buildMailboxTree } from '@/lib/utils';
@@ -25,15 +25,12 @@ const INTERFACE_LAYOUT_KEYS: Record<InterfaceLayout, string> = {
  */
 export function LayoutSection() {
   const t = useTranslations('settings.appearance');
-  const tEmail = useTranslations('settings.email_behavior');
   const tPreview = useTranslations('layout_preview');
-  const { toolbarPosition, showToolbarLabels, mailLayout, interfaceLayout, updateSetting } = useSettingsStore();
+  const { toolbarPosition, mailLayout, interfaceLayout, updateSetting } = useSettingsStore();
   const { isSettingLocked, isSettingHidden } = usePolicyStore();
-  const mountainView = interfaceLayout === 'mountain-view';
   // Each preview draws the option under the pointer or focus, so people can
   // compare before they choose, and the selected one otherwise.
   const interfacePreview = useOptionPreview(interfaceLayout);
-  const mailPreview = useOptionPreview(mailLayout);
   const interfaceKey = INTERFACE_LAYOUT_KEYS[interfacePreview.shown];
 
   return (
@@ -48,7 +45,6 @@ export function LayoutSection() {
               value={interfaceLayout}
               onChange={(value) => updateSetting('interfaceLayout', value as InterfaceLayout)}
               options={[
-                { value: 'default', label: t('interface_layout.default') },
                 { value: 'mountain-view', label: t('interface_layout.mountain_view') },
               ]}
             />
@@ -67,37 +63,6 @@ export function LayoutSection() {
         </div>
       </SettingItem>
       )}
-      {/* Mountain View always shows the list and then the conversation, and
-          its toolbars are icon-only, so these two would change nothing there.
-          Their saved values stay and apply again under the default layout. */}
-      {!isSettingHidden('mailLayout') && !mountainView && (
-      <SettingItem label={tEmail('mail_layout.label')} description={tEmail('mail_layout.description')} locked={isSettingLocked('mailLayout')}>
-        <div className="w-[22rem] max-w-full">
-          <div {...mailPreview.handlers}>
-            <RadioGroup
-              value={mailLayout}
-              onChange={(value) => updateSetting('mailLayout', value as MailLayout)}
-              options={[
-                { value: 'split', label: tEmail('mail_layout.split') },
-                { value: 'focus', label: tEmail('mail_layout.focus') },
-                { value: 'horizontal', label: tEmail('mail_layout.horizontal') },
-              ]}
-            />
-          </div>
-          {/* In the shell of the chosen interface layout: the app rail and
-              folder sidebar of the default layout. */}
-          <LayoutPreview
-            testId="mail-layout-preview"
-            option={mailPreview.shown}
-            title={tEmail(`mail_layout.${mailPreview.shown}`)}
-            description={tEmail(`mail_layout.${mailPreview.shown}_description`)}
-            selectedTitle={tEmail(`mail_layout.${mailLayout}`)}
-            shell={interfaceLayout}
-            mail={mailPreview.shown}
-          />
-        </div>
-      </SettingItem>
-      )}
       <SettingItem label={t('toolbar_position.label')} description={t('toolbar_position.description')}>
         <RadioGroup
           value={toolbarPosition}
@@ -109,14 +74,6 @@ export function LayoutSection() {
         />
       </SettingItem>
 
-      {!mountainView && (
-      <SettingItem label={t('toolbar_labels.label')} description={t('toolbar_labels.description')}>
-        <ToggleSwitch
-          checked={showToolbarLabels}
-          onChange={(checked) => updateSetting('showToolbarLabels', checked)}
-        />
-      </SettingItem>
-      )}
     </SettingsSection>
   );
 }

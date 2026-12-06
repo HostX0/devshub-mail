@@ -46,13 +46,13 @@ afterEach(() => {
 });
 
 describe('boot script: defaults', () => {
-  it('draws the split inbox with the regular density and default widths when nothing is stored', () => {
+  it('draws the Gmail-style inbox with the regular density and default widths when nothing is stored', () => {
     boot('/en/mail/folder/inbox');
     expect(attr('surface')).toBe('mail');
-    expect(attr('mail-layout')).toBe('split');
-    expect(html().getAttribute('data-interface-layout')).toBe('default');
-    expect(cssVar('--list-item-height')).toBe('48px');
-    expect(cssVar('--density-item-py')).toBe('12px');
+    expect(attr('mail-layout')).toBe('focus');
+    expect(html().getAttribute('data-interface-layout')).toBe('mountain-view');
+    expect(cssVar('--list-item-height')).toBe('40px');
+    expect(cssVar('--density-item-py')).toBe('10px');
     expect(cssVar('--boot-mail-sidebar-w')).toBe('256px');
     expect(cssVar('--boot-mail-list-w')).toBe('384px');
     expect(cssVar('--boot-mail-list-h')).toBe('320px');
@@ -72,7 +72,7 @@ describe('boot script: defaults', () => {
     boot('/en/calendar');
     expect(attr('surface')).toBe('calendar');
     expect(attr('calendar-view')).toBe('month');
-    expect(cssVar('--list-item-height')).toBe('48px');
+    expect(cssVar('--list-item-height')).toBe('40px');
     expect(cssVar('--boot-mail-sidebar-w')).toBe('256px');
     expect(attr('rail')).toBeNull();
     expect(document.getElementById('active-theme')).toBeNull();
@@ -99,7 +99,7 @@ describe('boot script: defaults', () => {
     localStorage.setItem('settings-storage', JSON.stringify({ state: 'oops' }));
     localStorage.setItem('column-widths', JSON.stringify([1, 2]));
     boot('/en/mail');
-    expect(attr('mail-layout')).toBe('split');
+    expect(attr('mail-layout')).toBe('focus');
     expect(cssVar('--boot-mail-list-w')).toBe('384px');
   });
 });
@@ -116,10 +116,10 @@ describe('boot script: layout settings', () => {
   });
 
   it.each([
-    ['extra-compact', 'auto', '2px', '0px'],
-    ['compact', 'auto', '4px', '1px'],
-    ['regular', '48px', '12px', '4px'],
-    ['comfortable', '64px', '16px', '6px'],
+    ['extra-compact', '28px', '4px', '0px'],
+    ['compact', '32px', '6px', '1px'],
+    ['regular', '40px', '10px', '4px'],
+    ['comfortable', '48px', '14px', '6px'],
   ])('writes the %s density variables', (density, height, py, sidebar) => {
     settings({ density });
     boot('/en/mail');
@@ -157,14 +157,14 @@ describe('boot script: layout settings', () => {
   it('falls back to regular for an unknown density', () => {
     settings({ density: 'cosy' });
     boot('/en/mail');
-    expect(cssVar('--list-item-height')).toBe('48px');
+    expect(cssVar('--list-item-height')).toBe('40px');
     expect(attr('density')).toBe('regular');
   });
 
-  it('keeps the horizontal and focus layouts, and simple mode forces focus', () => {
+  it('ignores legacy pane layouts and keeps the supported focus shell', () => {
     settings({ mailLayout: 'horizontal' });
     boot('/en/mail');
-    expect(attr('mail-layout')).toBe('horizontal');
+    expect(attr('mail-layout')).toBe('focus');
     settings({ mailLayout: 'focus' });
     boot('/en/mail');
     expect(attr('mail-layout')).toBe('focus');

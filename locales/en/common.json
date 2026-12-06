@@ -1720,7 +1720,7 @@
         "label": "Interface layout",
         "description": "Where search, navigation and toolbars sit",
         "default": "Default",
-        "mountain_view": "Search bar on top"
+        "mountain_view": "Gmail-style interface"
       },
       "animations": {
         "label": "Enable animations",

@@ -164,7 +164,7 @@ const ENTRIES: SettingSchemaEntry[] = [
   choice('density', 'appearance', `${AP}list_density.label`,
     opts(`${AP}list_density.`, ['extra-compact', 'compact', 'regular', 'comfortable'], { 'extra-compact': 'extra_compact' })),
   choice('interfaceLayout', 'appearance', `${AP}interface_layout.label`,
-    opts(`${AP}interface_layout.`, ['default', 'mountain-view'], { 'mountain-view': 'mountain_view' })),
+    opts(`${AP}interface_layout.`, ['mountain-view'], { 'mountain-view': 'mountain_view' })),
   choice('mailLayout', 'appearance', `${EB}mail_layout.label`, opts(`${EB}mail_layout.`, ['split', 'focus', 'horizontal'])),
   choice('toolbarPosition', 'appearance', `${AP}toolbar_position.label`,
     opts(`${AP}toolbar_position.`, ['top', 'below-subject'], { 'below-subject': 'below_subject' })),

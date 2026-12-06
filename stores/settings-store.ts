@@ -413,10 +413,9 @@ function toKeywordViews(keywords: KeywordDefinition[]): { id: string; name: stri
 export type { FontSize } from '@/lib/accessibility-settings';
 export type Density = 'extra-compact' | 'compact' | 'regular' | 'comfortable';
 /**
- * Which interface layout drives the shell's geometry. `default` is the app's
- * own layout; `mountain-view` is an optional alternative arrangement of the
- * chrome (search-first top bar, flat 256px navigation rail, pill Compose,
- * docked compose window) that keeps the theme's icons, type and palette.
+ * Mountain View is the supported DevsHub shell on every device.
+ * The retired `default` value is kept in the input type solely for legacy
+ * settings compatibility; hydration, updates, sync and policy normalise it.
  */
 export type InterfaceLayout = 'default' | 'mountain-view';
 // Mountain View's inbox: Gmail's "Default" or "Unread first" (lib/unread-first.ts).
@@ -1087,7 +1086,7 @@ const DEFAULT_SETTINGS = {
   profileAvatarDataUrls: {} as Record<string, string>,
   fontSize: 'medium' as FontSize,
   density: 'regular' as Density,
-  interfaceLayout: 'default' as InterfaceLayout,
+  interfaceLayout: 'mountain-view' as InterfaceLayout,
   mvInboxType: 'unread-first' as MvInboxType,
   hiddenInboxCategories: [] as string[],
   mvUnreadSectionCollapsed: false,
@@ -1521,6 +1520,8 @@ export function adminPolicyPatch(
     if (!sameSettingValue(state[key], value)) patch[key] = value;
     else delete patch[key];
   }
+  // DevsHub ships one supported shell. Old organisation policies cannot restore it.
+  if (state.interfaceLayout !== 'mountain-view') patch.interfaceLayout = 'mountain-view';
   return patch;
 }
 
@@ -1626,6 +1627,7 @@ export const useSettingsStore = create<SettingsState>()(
       };
 
       const applySetting = <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => {
+        if (key === 'interfaceLayout') value = 'mountain-view' as SettingsState[K];
         set({ [key]: value } as Partial<SettingsState>);
 
         // Text size, contrast, motion and the other visual accessibility
@@ -1974,6 +1976,7 @@ export const useSettingsStore = create<SettingsState>()(
           // onSettingsImport hook.
           const imported: string[] = [];
           const put = (key: string, patch: Record<string, unknown>) => {
+            if (key === 'interfaceLayout') patch.interfaceLayout = 'mountain-view';
             set(patch as Partial<SettingsState>);
             imported.push(key);
           };
@@ -2421,11 +2424,12 @@ export const useSettingsStore = create<SettingsState>()(
     },
     {
       name: 'settings-storage',
-      version: 17,
+      version: 18,
       migrate: migrateSettings,
       onRehydrateStorage: () => {
         return (state) => {
           if (state) {
+            state.interfaceLayout = 'mountain-view';
             // Defensive: a legacy global array or any non-record value (e.g.
             // synced from an older client) is coerced to an empty map so
             // per-account consumers never see a non-record.
@@ -2477,6 +2481,7 @@ export const useSettingsStore = create<SettingsState>()(
  */
 export function migrateSettings(persisted: unknown, version: number): SettingsState {
   const state = persisted as Record<string, unknown>;
+  state.interfaceLayout = 'mountain-view';
         if (version < 2 && state.listDensity) {
           state.density = state.listDensity;
           delete state.listDensity;

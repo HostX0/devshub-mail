@@ -104,7 +104,7 @@ describe('the lock list (lib/admin/restriction-keys.ts)', () => {
     // the unions in stores/settings-store.ts by hand.
     const expected: Record<string, string[]> = {
       density: ['extra-compact', 'compact', 'regular', 'comfortable'],
-      interfaceLayout: ['default', 'mountain-view'],
+      interfaceLayout: ['mountain-view'],
       deleteAction: ['trash', 'trash-and-read', 'permanent'],
       mailLayout: ['split', 'focus', 'horizontal'],
       externalContentPolicy: ['ask', 'block', 'allow'],
