@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { useCloseBesideControls } from "@/hooks/use-close-beside-controls";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMvComposeWindow } from "@/components/email/mv-compose-context";
 import { useLocale, useTranslations } from "next-intl";
 import { isServerOutage } from "@/lib/jmap/offline-hooks";
@@ -1330,6 +1331,7 @@ export function EmailComposer({
   // A pop-out or quick compose window is narrower than a tablet, but it is a
   // window on a computer: it keeps the main window's layout, not the phone's.
   const phoneLayout = !ownWindow;
+  const attachmentInHeader = useMediaQuery('(max-width: 767px)') && phoneLayout;
   // Full screen: the composer over the whole window, as Gmail has it. The same
   // button or Escape puts it back. Not in a window of its own, which is all composer.
   const [maximized, setMaximized] = useState(false);
@@ -5694,7 +5696,7 @@ export function EmailComposer({
             )}
           </div>
         </div>
-        {phoneLayout && <div className="md:hidden shrink-0" data-mobile-composer-attach="">{attachmentControl}</div>}
+        {attachmentInHeader && <div className="shrink-0" data-mobile-composer-attach="">{attachmentControl}</div>}
         {/* Mobile: keep scheduled send reachable without consuming footer space. */}
         {phoneLayout && (composerClient?.hasDelayedSend() || hasSendMenuActions ? (
           <div className="relative inline-flex md:hidden">
@@ -6498,7 +6500,7 @@ export function EmailComposer({
               className="hidden"
               accept="*/*"
             />
-            <div className={phoneLayout ? "hidden md:contents" : "contents"}>{attachmentControl}</div>
+            {!attachmentInHeader && attachmentControl}
             {!plainTextMode && (mvWindow || phoneLayout) && (
               <Button
                 variant="ghost"
