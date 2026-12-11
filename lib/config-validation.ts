@@ -28,6 +28,7 @@ function isJmapServers(value: unknown): value is PublicJmapServerEntry[] {
 // a response can replace the hook's complete initial state and enter its cache.
 const configValidators = {
   appName: isString,
+  adminUsernameRequired: (value): value is boolean | undefined => value === undefined || isBoolean(value),
   jmapServerUrl: isString,
   oauthEnabled: isBoolean,
   oauthOnly: isBoolean,
