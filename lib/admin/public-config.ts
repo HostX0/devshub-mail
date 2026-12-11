@@ -57,6 +57,7 @@ export async function getPublicConfig(host: string | null) {
 
   return {
     appName,
+    adminUsernameRequired: !!process.env.ADMIN_USERNAME?.trim(),
     jmapServerUrl,
     oauthEnabled,
     oauthOnly,

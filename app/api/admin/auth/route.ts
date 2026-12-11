@@ -292,6 +292,7 @@ export async function POST(request: NextRequest) {
     }
     const ip = getClientIP(request);
     const body = await request.json();
+    const adminUsername = process.env.ADMIN_USERNAME?.trim().toLowerCase();
 
     // Stalwart-based admin authentication. Only honoured in "auto" mode:
     // "password" keeps the shield but routes through the password form,
@@ -303,7 +304,7 @@ export async function POST(request: NextRequest) {
       if (!creds) return NextResponse.json({ error: 'Not a Stalwart admin' }, { status: 403 });
 
       const mode = await getStalwartAdminAccessMode();
-      if (mode !== 'auto') {
+      if (mode !== 'auto' || adminUsername) {
         const blocked = await refusedAttemptLimit(ip);
         if (blocked) return blocked;
         await auditLog('admin.login_failed', { method: 'stalwart', reason: 'auto_login_disabled', mode }, ip);
@@ -341,7 +342,9 @@ export async function POST(request: NextRequest) {
     }
 
     const valid = await verifyAdminPassword(password);
-    if (!valid) {
+    const usernameMatches = !adminUsername
+      || (typeof body.username === 'string' && body.username.trim().toLowerCase() === adminUsername);
+    if (!valid || !usernameMatches) {
       await auditLog('admin.login_failed', {}, ip);
       logger.warn('Admin login failed', { ip });
       return NextResponse.json({ error: 'Invalid password' }, { status: 401 });
@@ -373,7 +376,8 @@ export async function GET(request: NextRequest) {
     await initAdminPassword();
     const adminEnabled = isAdminEnabled();
     const mode = await getStalwartAdminAccessMode();
-    const isStalwartAdmin = (await checkStalwartAdmin(request, mode)) !== null;
+    const isStalwartAdmin = !process.env.ADMIN_USERNAME?.trim()
+      && (await checkStalwartAdmin(request, mode)) !== null;
     const stalwartAutoLogin = isStalwartAdmin && mode === 'auto';
 
     // If neither password-based admin nor Stalwart auto-login, admin is disabled

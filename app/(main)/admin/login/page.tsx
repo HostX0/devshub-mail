@@ -12,10 +12,11 @@ import { safeAdminNext } from '@/lib/connector/admin-next';
 export default function AdminLoginPage() {
   const router = useRouter();
   const { t, dir } = useAdminI18n();
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<'rate_limit' | 'sign_in' | 'connection' | ''>('');
   const [loading, setLoading] = useState(false);
-  const { loginLogoLightUrl, loginLogoDarkUrl, appName } = useConfig();
+  const { loginLogoLightUrl, loginLogoDarkUrl, appName, adminUsernameRequired, isLoading } = useConfig();
   // Both logos, picked by CSS: the server can't know the theme, and a logo
   // chosen from the theme store swaps after the first paint.
   const logoLight = withBasePath(loginLogoLightUrl || loginLogoDarkUrl);
@@ -34,7 +35,7 @@ export default function AdminLoginPage() {
       const res = await apiFetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, ...(adminUsernameRequired ? { username } : {}) }),
         signal: AbortSignal.timeout(20000),
       });
 
@@ -60,7 +61,9 @@ export default function AdminLoginPage() {
     ? t('Too many attempts. Wait a moment and try again.', 'محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.')
     : error === 'connection'
       ? t('Connection failed. Please try again.', 'تعذّر الاتصال. أعد المحاولة.')
-      : t('Could not sign in. Check your administrator password.', 'تعذّر الدخول. تحقّق من كلمة مرور الإدارة.');
+      : adminUsernameRequired
+        ? t('Check your administrator email and password.', 'تحقّق من بريد الإدارة وكلمة المرور.')
+        : t('Could not sign in. Check your administrator password.', 'تعذّر الدخول. تحقّق من كلمة مرور الإدارة.');
 
   return (
     <div dir={dir} className="min-h-screen flex items-center justify-center bg-background px-4">
@@ -82,6 +85,23 @@ export default function AdminLoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {adminUsernameRequired && (
+            <div>
+              <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-foreground">
+                {t('Administrator email', 'بريد الإدارة')}
+              </label>
+              <input
+                id="username"
+                type="email"
+                dir="ltr"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
+                autoComplete="username"
+                required
+              />
+            </div>
+          )}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-foreground mb-1.5">
               {t('Administrator password', 'كلمة مرور الإدارة')}
@@ -95,7 +115,7 @@ export default function AdminLoginPage() {
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-muted-foreground hover:border-muted-foreground focus-visible:outline-hidden focus-visible:border-ring"
               placeholder={t('Enter administrator password', 'أدخل كلمة مرور الإدارة')}
               required
-              autoFocus
+              autoFocus={!adminUsernameRequired}
               autoComplete="current-password"
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? 'admin-login-error' : undefined}
@@ -111,7 +131,7 @@ export default function AdminLoginPage() {
 
           <button
             type="submit"
-            disabled={loading || !password}
+            disabled={isLoading || loading || !password || (adminUsernameRequired && !username.trim())}
             className="w-full h-10 rounded-md bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none transition-all duration-200 shadow-sm"
           >
             {loading ? t('Signing in…', 'جارٍ تسجيل الدخول…') : t('Sign in', 'دخول الإدارة')}

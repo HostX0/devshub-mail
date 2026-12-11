@@ -12,6 +12,7 @@ import { configureErrorReporting, type ClientSettings } from '@/lib/error-report
 
 export interface ConfigData {
   appName: string;
+  adminUsernameRequired?: boolean;
   jmapServerUrl: string;
   oauthEnabled: boolean;
   oauthOnly: boolean;
@@ -185,6 +186,7 @@ function configState(data: ConfigData): AppConfig {
   if (!state) {
     state = {
       appName: data.appName,
+      adminUsernameRequired: data.adminUsernameRequired,
       jmapServerUrl: data.jmapServerUrl,
       oauthEnabled: data.oauthEnabled,
       oauthOnly: data.oauthOnly,
