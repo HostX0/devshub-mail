@@ -78,13 +78,14 @@ export function MobileHeader({
   };
 
   return (
+    <>
     <header
       data-mobile-mail-header=""
       data-plugin-list-avoid=""
       className={cn(
         "flex items-center justify-between h-14 shrink-0",
         mountainView
-          ? "mx-2 mt-2 mb-1 rounded-full border-0 bg-muted px-2 shadow-sm"
+          ? "mx-4 mt-3 mb-1 rounded-lg border border-border/60 bg-background px-1 shadow-sm"
           : "border-b border-border bg-background px-4",
         className
       )}
@@ -135,8 +136,8 @@ export function MobileHeader({
             className="flex-1 min-w-0 h-full flex items-center gap-2 text-start text-muted-foreground"
             aria-label={searchPlaceholder || title}
           >
-            <Search className="h-4 w-4 flex-shrink-0" />
-            <span className="truncate text-sm">{searchPlaceholder || title}</span>
+            {!mountainView && <Search className="h-4 w-4 flex-shrink-0" />}
+            <span className="truncate text-base">{searchPlaceholder || title}</span>
           </button>
           {searchActive && onClearSearch && (
             <IconButton
@@ -175,7 +176,7 @@ export function MobileHeader({
           </Button>
         )}
 
-        <PhoneHeaderMenu menuItems={menuItems} />
+        {!mountainView && <PhoneHeaderMenu menuItems={menuItems} />}
 
         {/* Which account you are reading is otherwise only visible after
             opening the drawer. Last in this group so it sits on the far
@@ -188,5 +189,12 @@ export function MobileHeader({
         />
       </div>
     </header>
+    {mountainView && (
+      <div data-mobile-mail-folder="" className="flex min-h-11 shrink-0 items-center justify-between gap-2 ps-4 pe-3">
+        <span className="min-w-0 truncate text-xs font-medium tracking-wide text-muted-foreground">{title}</span>
+        <PhoneHeaderMenu menuItems={menuItems} />
+      </div>
+    )}
+    </>
   );
 }

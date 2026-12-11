@@ -5240,19 +5240,23 @@ export function EmailViewer({
            top of the reading order, far from the toolbar it belongs to (#720). */
         inert={!moreMenuOpen}
         className={cn(
-        "bg-background border-s border-border z-[70]",
-        isPaneScoped ? "absolute inset-y-0 end-0 w-72" : "fixed inset-y-0 end-0 w-72 sm:hidden",
+        "bg-background border-border z-[70]",
+        mvMobileViewer
+          ? cn(isPaneScoped ? "absolute" : "fixed", "inset-x-0 bottom-0 max-h-[min(80dvh,680px)] rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)]")
+          : isPaneScoped ? "absolute inset-y-0 end-0 w-72 border-s" : "fixed inset-y-0 end-0 w-72 border-s sm:hidden",
         "transform",
         moreMenuSlideEnabled && "transition-transform duration-300 ease-in-out",
         "flex flex-col",
-        moreMenuOpen ? "translate-x-0" : "translate-x-full rtl:-translate-x-full"
+        mvMobileViewer
+          ? (moreMenuOpen ? "translate-y-0" : "translate-y-full")
+          : (moreMenuOpen ? "translate-x-0" : "translate-x-full rtl:-translate-x-full")
       )}>
         {/* The fixed panel spans the full viewport height, so in the iOS PWA
             its header would sit under the status bar without the safe-area
             inset (same treatment as the preview modals). (#936) */}
         <div className={cn(
           "flex items-center justify-between px-4 border-b border-border",
-          isPaneScoped ? "py-3" : "pb-3 pt-[calc(0.75rem+var(--app-top-inset))]"
+          isPaneScoped || mvMobileViewer ? "py-3" : "pb-3 pt-[calc(0.75rem+var(--app-top-inset))]"
         )}>
           {moreMenuSub ? (
             <button

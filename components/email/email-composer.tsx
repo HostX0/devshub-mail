@@ -26,6 +26,7 @@ import {
   BookmarkPlus,
   CalendarClock,
   ChevronDown,
+  MoreHorizontal,
   Search,
   Users,
   SlidersHorizontal,
@@ -5157,6 +5158,50 @@ export function EmailComposer({
       </button>
     </>
   );
+  const attachmentControl = (
+    recentOffered || (filesEnabled && composerClient?.supportsFiles?.()) || hasAttachMenuActions ? (
+      <ComposerToolbarMenu icon={Paperclip} label={t('attach')} testId="composer-attach-menu">
+        {(close) => <>
+          {/* As Outlook's: the recent files first, one click attaches one and closes. */}
+          {recentOffered && (
+            <RecentFilesMenuSection
+              onPick={(file) => { close(); void attachRecentFile(file); }}
+              maxBytes={recentFileLimit()}
+            />
+          )}
+          <ComposerToolbarMenuItem
+            icon={Upload}
+            onSelect={() => { close(); fileInputRef.current?.click(); }}
+            testId="composer-attach-from-device"
+          >
+            {isDesktopApp() ? tRecent('browse') : t('attach_from_device')}
+          </ComposerToolbarMenuItem>
+          {filesEnabled && composerClient?.supportsFiles?.() && (
+            <ComposerToolbarMenuItem
+              icon={FolderOpen}
+              onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
+              testId="composer-attach-from-files"
+            >
+              {isDesktopApp() ? tRecent('from_files') : t('attach_from_files')}
+            </ComposerToolbarMenuItem>
+          )}
+          <ComposerPluginMenuItems surface="composer-attach-menu" context={composerActionContext} onSelect={close} separator />
+        </>}
+      </ComposerToolbarMenu>
+            ) : (
+      <Button
+        variant="ghost"
+        onClick={() => fileInputRef.current?.click()}
+        className="h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5"
+        title={t('attach')}
+        aria-label={t('attach')}
+      >
+        <Paperclip className="w-4 h-4" />
+        <span className="hidden @[40rem]/composer-bar:inline text-sm">{t('attach')}</span>
+      </Button>
+            )
+  );
+
   // Files dropped on the header attach, as on the rest of the message.
   const headerDropProps = { onDragEnter: handleDragEnter, onDragLeave: handleDragLeave, onDragOver: handleDragOver, onDrop: handleDrop };
 
@@ -5618,7 +5663,7 @@ export function EmailComposer({
           {mvWindow.state !== "minimized" && panelHead('right', 'ps-1.5 pe-1.5', mvWindowButtons, 'gap-1')}
         </div>
       ) : dockCompact ? null : (
-      <div ref={setComposerHeader} className="@container/composer-head flex items-stretch md:h-14 border-b bg-background shrink-0" data-composer-header="" {...headerDropProps}>
+      <div ref={setComposerHeader} className="@container/composer-head flex items-stretch md:h-14 border-b bg-background shrink-0" data-composer-header="" data-mobile-composer={phoneLayout ? "" : undefined} {...headerDropProps}>
         {panelHead('left', 'px-2')}
         <div className="flex-1 min-w-0 flex items-center gap-3 px-4 py-2 md:py-0">
         {closeBesideControls && composerCloseButton}
@@ -5626,7 +5671,7 @@ export function EmailComposer({
         {leftPanelToggle && <div className="hidden md:flex -ms-2">{leftPanelToggle}</div>}
         <div className="flex-1 min-w-0 flex items-center gap-3">
           <div className="flex items-center gap-2" data-testid="composer-save-status" data-status={saveStatus}>
-            <h3 className="font-semibold text-base">
+            <h3 className={cn("font-semibold text-base", phoneLayout && "max-md:sr-only")}>
               {titleMode === 'reply' ? t('reply') : titleMode === 'replyAll' ? t('reply_all') : titleMode === 'forward' ? t('forward') : t('new_message')}
             </h3>
             {saveStatus === 'saving' && (
@@ -5649,6 +5694,7 @@ export function EmailComposer({
             )}
           </div>
         </div>
+        {phoneLayout && <div className="md:hidden shrink-0" data-mobile-composer-attach="">{attachmentControl}</div>}
         {/* Mobile: keep scheduled send reachable without consuming footer space. */}
         {phoneLayout && (composerClient?.hasDelayedSend() || hasSendMenuActions ? (
           <div className="relative inline-flex md:hidden">
@@ -5656,12 +5702,14 @@ export function EmailComposer({
               onClick={() => sendOrSayOffline()}
               disabled={!canSend || isSending || isSavingAndClosing}
               title={getSendTooltip()}
-              size="sm"
+              variant="ghost"
+              size="icon"
               data-testid="composer-send"
-              className="h-11 rounded-e-none border-e border-primary-foreground/20 px-3"
+              className="h-11 w-11 text-primary"
+              aria-label={t('send')}
             >
-              <Send className="w-4 h-4 me-1.5" />
-              {t('send')}
+              <Send className="w-5 h-5" />
+              <span className="sr-only">{t('send')}</span>
             </Button>
             <Button
               type="button"
@@ -5670,12 +5718,13 @@ export function EmailComposer({
               disabled={!canSend || isSending || isSavingAndClosing}
               title={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
               aria-label={composerClient?.hasDelayedSend() ? t('schedule_send') : tViewer('more_actions')}
-              size="sm"
-              className="h-11 min-w-11 rounded-s-none px-2"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 text-muted-foreground"
               aria-haspopup={sendArrowSchedules ? 'dialog' : 'menu'}
               aria-expanded={sendArrowSchedules ? undefined : showSendMenu}
             >
-              <ChevronDown className="w-4 h-4" />
+              <MoreHorizontal className="w-5 h-5" />
             </Button>
           </div>
         ) : (
@@ -5683,12 +5732,14 @@ export function EmailComposer({
             onClick={() => sendOrSayOffline()}
             disabled={!canSend || isSending || isSavingAndClosing}
             title={getSendTooltip()}
-            size="sm"
+            variant="ghost"
+            size="icon"
             data-testid="composer-send"
-            className="md:hidden h-11 px-4"
+            className="md:hidden h-11 w-11 text-primary"
+            aria-label={t('send')}
           >
-            <Send className="w-4 h-4 me-1.5" />
-            {t('send')}
+            <Send className="w-5 h-5" />
+            <span className="sr-only">{t('send')}</span>
           </Button>
         ))}
         <ComposerHeaderPluginActions composerId={pluginComposerId} />
@@ -5727,7 +5778,7 @@ export function EmailComposer({
         ref={composerMainRef}
         className={cn("flex-1 min-h-0 flex flex-col", !pinFields && "overflow-y-auto")}
       >
-      <div ref={composerFieldsRef} className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
+      <div data-composer-fields={phoneLayout ? "" : undefined} ref={composerFieldsRef} className={cn("shrink-0 space-y-0 border-b", dockCompact && "@container/dock-fields")}>
           {/* From field */}
           <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50", dockCompact && "py-1", dockCompact && !dockFromShown && "hidden")} data-composer-from="">
             <span className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('from')}:</span>
@@ -6090,7 +6141,7 @@ export function EmailComposer({
 
           {/* Subject field */}
           <div className={cn("flex flex-wrap items-center gap-2 px-4 py-2.5", dockCompact && "hidden")} data-composer-subject="">
-            <label htmlFor={`${fieldIdBase}-subject`} className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('subject_label')}</label>
+            <label htmlFor={`${fieldIdBase}-subject`} className={cn("text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap", phoneLayout && "max-md:sr-only")}>{t('subject_label')}</label>
             <Input
               id={`${fieldIdBase}-subject`}
               ref={subjectInputRef}
@@ -6447,47 +6498,7 @@ export function EmailComposer({
               className="hidden"
               accept="*/*"
             />
-            {recentOffered || (filesEnabled && composerClient?.supportsFiles?.()) || hasAttachMenuActions ? (
-              <ComposerToolbarMenu icon={Paperclip} label={t('attach')} testId="composer-attach-menu">
-                {(close) => <>
-                  {/* As Outlook's: the recent files first, one click attaches one and closes. */}
-                  {recentOffered && (
-                    <RecentFilesMenuSection
-                      onPick={(file) => { close(); void attachRecentFile(file); }}
-                      maxBytes={recentFileLimit()}
-                    />
-                  )}
-                  <ComposerToolbarMenuItem
-                    icon={Upload}
-                    onSelect={() => { close(); fileInputRef.current?.click(); }}
-                    testId="composer-attach-from-device"
-                  >
-                    {isDesktopApp() ? tRecent('browse') : t('attach_from_device')}
-                  </ComposerToolbarMenuItem>
-                  {filesEnabled && composerClient?.supportsFiles?.() && (
-                    <ComposerToolbarMenuItem
-                      icon={FolderOpen}
-                      onSelect={() => { close(); setFilesPicker({ client: composerClient, accountId: composerAccountId }); }}
-                      testId="composer-attach-from-files"
-                    >
-                      {isDesktopApp() ? tRecent('from_files') : t('attach_from_files')}
-                    </ComposerToolbarMenuItem>
-                  )}
-                  <ComposerPluginMenuItems surface="composer-attach-menu" context={composerActionContext} onSelect={close} separator />
-                </>}
-              </ComposerToolbarMenu>
-            ) : (
-              <Button
-                variant="ghost"
-                onClick={() => fileInputRef.current?.click()}
-                className="h-9 max-md:h-11 max-md:min-w-11 justify-center gap-1.5 px-2 sm:px-2.5"
-                title={t('attach')}
-                aria-label={t('attach')}
-              >
-                <Paperclip className="w-4 h-4" />
-                <span className="hidden @[40rem]/composer-bar:inline text-sm">{t('attach')}</span>
-              </Button>
-            )}
+            <div className={phoneLayout ? "hidden md:contents" : "contents"}>{attachmentControl}</div>
             {!plainTextMode && (mvWindow || phoneLayout) && (
               <Button
                 variant="ghost"

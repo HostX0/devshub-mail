@@ -389,7 +389,7 @@ export function NavigationRail({
         data-mobile-navigation=""
         className={cn(
           "flex items-center bg-background border-t border-border shrink-0 pb-[calc(env(safe-area-inset-bottom)/2)]",
-          mountainView && "min-h-16 border-t-0 bg-secondary shadow-[0_-1px_3px_rgb(0_0_0/0.08)]",
+          mountainView && "min-h-16 bg-background border-border/60",
           className
         )}
         role="navigation"
@@ -426,7 +426,7 @@ export function NavigationRail({
             >
               <div className={cn(
                 "relative",
-                mountainView && isActive && "min-w-14 rounded-full bg-primary/15 px-4 py-[3px]"
+                mountainView && isActive && "text-primary"
               )}>
                 <Icon className="w-5 h-5" />
                 {badgeShown(item) && (unreadCountStyle === 'dot' ? (

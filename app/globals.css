@@ -1426,6 +1426,54 @@ html[data-window-controls-left] [data-window-rail] {
 
 /* The content card: everything that is not chrome sits on one rounded sheet
    inset from the canvas. */
+/* Phone mail follows the compact iOS reference: white surfaces, an inset
+   search card and an uncluttered writing sheet. Theme tokens retain dark
+   mode and customer colours; desktop dimensions are unchanged. */
+[data-mv-mobile-row] [data-row-text] {
+  padding-inline: 16px;
+  --density-item-gap: 12px;
+}
+[data-mv-mobile-row] [data-select-gutter] {
+  align-self: flex-start;
+}
+[data-mv-mobile-row] [data-row-text] > div:last-child > div:first-child {
+  margin-bottom: 2px;
+}
+[data-mv-mobile-row] [data-row-text] > div:last-child > div:first-child > div:first-child > span[dir="auto"] {
+  font-size: 16px;
+  line-height: 20px;
+}
+[data-mv-mobile-row] [data-row-text] p {
+  font-size: 13px;
+  line-height: 18px;
+}
+[data-mobile-search-panel] input[data-search-input] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+@media (width < 768px) {
+  [data-mobile-composer] {
+    border-bottom: 0;
+  }
+  [data-mobile-composer] > div {
+    gap: 4px;
+  }
+  [data-composer-fields] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-composer-fields] > [data-composer-to-row] {
+    order: 0;
+  }
+  [data-composer-fields] > [data-composer-from] {
+    order: 1;
+  }
+  [data-composer-fields] > [data-composer-subject] {
+    order: 2;
+  }
+}
+
 [data-interface-layout="mountain-view"] [data-mv-card] {
   border-radius: var(--mv-card-radius);
   background-color: var(--color-background);

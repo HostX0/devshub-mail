@@ -6449,7 +6449,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                   // the window's controls).
                   // start-0 rather than left-0: in RTL the drawer belongs on
                   // the right, matching the hamburger that opens it.
-                  "max-desk:fixed max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-72",
+                  "max-desk:fixed max-desk:start-0 max-desk:top-[var(--drawer-top)] max-desk:bottom-0 max-desk:h-auto max-desk:w-[min(86vw,360px)]",
                   "max-desk:transform max-desk:transition-transform max-desk:duration-300 max-desk:ease-in-out",
                   !sidebarOpen && "max-desk:-translate-x-full max-desk:rtl:translate-x-full",
                   // Desktop: normal flow. translate-none, not translate-x-0:
@@ -6598,24 +6598,10 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 refresh stay reachable there too, and long-press / pull-to-
                 refresh already cover them on the list itself. */}
             {(!isMobile || mobileSearchOpen) && (
-            <div className={cn(
+            <div data-mobile-search-panel={isMobile ? "" : undefined} className={cn(
               "border-b border-border bg-background",
               isMobile && mobileSearchOpen && "fixed inset-0 z-50 overflow-y-auto pt-[var(--app-top-inset)]"
             )}>
-              {isMobile && mobileSearchOpen && (
-                <div className="h-14 px-2 flex items-center border-b border-border">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11"
-                    onClick={() => setMobileSearchOpen(false)}
-                    aria-label={t('sidebar.mobile.go_back')}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                  </Button>
-                  <span className="font-medium truncate">{t('sidebar.search_placeholder')}</span>
-                </div>
-              )}
               {mvShell ? (
                 <MvListToolbar
                   loadedCount={activeEmails.length}
@@ -6633,7 +6619,11 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
               <div className="px-3 h-14 flex items-center">
                 <div className="flex items-center gap-1 w-full">
                   {/* Select / Select All toggle */}
-                  <ToolbarButton
+                  {isMobile ? (
+                    <ToolbarButton onClick={() => setMobileSearchOpen(false)} label={t('sidebar.mobile.go_back')}>
+                      <ArrowLeft />
+                    </ToolbarButton>
+                  ) : <ToolbarButton
                     onClick={() => {
                       // One click ticks every loaded row, a second clears
                       // them, as Gmail's box does (mail-p2-11). The bar then
@@ -6647,7 +6637,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     title={isScheduledView ? t('email_viewer.scheduled_actions_only') : undefined}
                   >
                     {selectedEmailKeys.size > 0 ? <CheckSquare /> : <Square />}
-                  </ToolbarButton>
+                  </ToolbarButton>}
                   <SearchBox
                     value={searchQuery}
                     onChange={setSearchQuery}
@@ -6679,7 +6669,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     }
                   />
                   {/* The folder's actions, as the Mountain View list ⋮ has them. */}
-                  <MailFolderMenu
+                  {!isMobile && <MailFolderMenu
                     disabled={isScheduledView}
                     folderRole={conversationRole}
                     onRefresh={handleManualRefresh}
@@ -6687,7 +6677,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                     onMarkFolderRead={selectedMailbox && selectedFolderHasUnread ? folderMenuMarkRead : undefined}
                     onMarkAllFoldersRead={folderMenuMarkAllRead}
                     onEmptyFolder={folderIsEmptyable && selectedMailbox ? folderMenuEmpty : undefined}
-                  />
+                  />}
                   {/* Plugin buttons (top-bar-actions). On phones they sit in
                       the header's overflow menu instead (MobileHeader). */}
                   {!isMobile && (
@@ -6909,7 +6899,7 @@ export function MailApp({ linkSegments: routeSegments }: MailAppProps = {}) {
                 // Under the drawer's backdrop (z-40), which comes earlier in the page.
                 "absolute z-30 shadow-lg",
                 mvMobile
-                  ? "bottom-4 end-4 h-14 gap-3 rounded-2xl px-5"
+                  ? "bottom-4 end-4 h-12 gap-3 rounded-full border border-border/50 bg-background px-5 text-primary shadow-[0_2px_8px_rgb(0_0_0/0.18)] hover:bg-accent"
                   : isMobile
                     ? "bottom-4 end-4 h-14 w-14 rounded-full"
                     : "bottom-4 end-4 h-12 w-12 rounded-full"

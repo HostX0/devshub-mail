@@ -2653,7 +2653,7 @@ function SidebarImpl({
         "relative flex flex-col h-full border-e transition-all duration-300 overflow-hidden",
         // Mountain View's navigation sits on the canvas, with no rule between
         // it and the content card.
-        mvShell ? "bg-[var(--mv-canvas)] border-transparent" : "bg-secondary border-border",
+        mvShell ? "bg-[var(--mv-canvas)] border-transparent" : "bg-secondary max-desk:bg-background border-border",
         "max-desk:w-full",
         // Mountain View's collapsed column is 72px (--mv-rail-w), wide enough
         // for its round compose button; the default layout's rail is 48px.
