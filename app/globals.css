@@ -1452,6 +1452,12 @@ html[data-window-controls-left] [data-window-rail] {
   background: transparent;
   box-shadow: none;
 }
+/* Move and Spam remain in More: the reader's menu detects which toolbar
+   controls are actually visible, including these phone-only omissions. */
+[data-phone-reader-toolbar] [data-overflow-priority="5"],
+[data-phone-reader-toolbar] [data-overflow-priority="7"] {
+  display: none;
+}
 @media (width < 768px) {
   [data-mobile-composer] {
     border-bottom: 0;

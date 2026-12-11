@@ -68,6 +68,20 @@ describe('Mountain View conversation on the phone (#1224)', () => {
     useSettingsStore.setState({ interfaceLayout: 'mountain-view', markAsReadDelay: -1 });
   });
 
+  it('keeps previous and next message navigation in More on phones', () => {
+    const next = vi.fn();
+    const previous = vi.fn();
+    render(<EmailViewer email={mail(2)} mailboxes={mailboxes} selectedMailbox="inbox"
+      currentMailboxRole="inbox" onNavigateNext={next} onNavigatePrev={previous} />);
+    expect(screen.queryByRole('button', { name: 'tooltips.next' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'tooltips.next' }));
+    expect(next).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'more_actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'tooltips.previous' }));
+    expect(previous).toHaveBeenCalledOnce();
+  });
+
   it('draws the conversation oldest first around the open message', () => {
     const open = mail(3);
     const { container } = render(

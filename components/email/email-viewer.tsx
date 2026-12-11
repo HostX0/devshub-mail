@@ -4628,6 +4628,8 @@ export function EmailViewer({
   // and the keyboard shortcuts are no message's: Import is in the folder's menu,
   // Settings and the command palette, the shortcuts behind ?, the rail and Help.
   const readerViews: MessageActionEntry[] = [
+    ...(mvMobileViewer && onNavigatePrev ? [{ kind: 'item' as const, key: 'extra:previous' as const, icon: ChevronUp, label: t('tooltips.previous'), run: onNavigatePrev }] : []),
+    ...(mvMobileViewer && onNavigateNext ? [{ kind: 'item' as const, key: 'extra:next' as const, icon: ChevronDown, label: t('tooltips.next'), run: onNavigateNext }] : []),
     ...(readAloud.supported && !isBodyLoading
       ? [{ kind: 'item' as const, key: 'extra:read_aloud' as const, icon: Volume2, label: t('read_aloud'), run: readAloud.start }]
       : []),
@@ -4695,32 +4697,6 @@ export function EmailViewer({
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>
-        )}
-        {showBackButton && mvMobileViewer && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onNavigatePrev}
-              disabled={!onNavigatePrev}
-              className="h-9 w-9 flex-shrink-0"
-              aria-label={t('tooltips.previous')}
-              title={t('tooltips.previous')}
-            >
-              <ChevronUp className="w-5 h-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onNavigateNext}
-              disabled={!onNavigateNext}
-              className="h-9 w-9 flex-shrink-0"
-              aria-label={t('tooltips.next')}
-              title={t('tooltips.next')}
-            >
-              <ChevronDown className="w-5 h-5" />
-            </Button>
-          </>
         )}
         {isScheduled && canCancelScheduled && (
           <>
@@ -5188,7 +5164,8 @@ export function EmailViewer({
       <div className={cn("px-2 sm:px-4 lg:px-6 flex items-center", mvViewer ? "h-12 lg:ps-4" : "h-14")}>
         <div
           ref={toolbarRef}
-          data-mv-viewer-toolbar={mvViewer ? "" : undefined}
+          data-mv-viewer-toolbar={mvViewer || mvMobileViewer ? "" : undefined}
+          data-phone-reader-toolbar={mvMobileViewer ? "" : undefined}
           className={cn("@container/reader-toolbar flex items-center gap-0.5 sm:gap-2 w-full", mvViewer ? "justify-start" : "justify-between")}
         >
           {renderToolbarItems(true)}
@@ -5342,7 +5319,7 @@ export function EmailViewer({
                 <h2 dir="auto" className={cn(
                   // The header stays while the message scrolls: a very long subject scrolls by itself.
                   "text-foreground break-words min-w-0 max-h-[35dvh] overflow-y-auto",
-                  mvViewer ? "text-[1.375rem] leading-7 font-normal" : "text-lg lg:text-xl font-bold tracking-tight"
+                  mvMobileViewer ? "text-2xl leading-8 font-normal" : mvViewer ? "text-[1.375rem] leading-7 font-normal" : "text-lg lg:text-xl font-bold tracking-tight"
                 )}>
                   {email.subject || t('no_subject')}
                 </h2>
