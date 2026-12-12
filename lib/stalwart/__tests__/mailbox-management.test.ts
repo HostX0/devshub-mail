@@ -13,7 +13,7 @@ function fixture(options: { deny?: boolean; target?: Record<string, unknown>; fa
     if (method === 'x:Tenant/query' && (options.deny || options.unknown)) return Response.json({ methodResponses: [['error', { type: options.unknown ? 'unknownMethod' : 'forbidden' }, tag]] });
     if (method === 'x:Domain/get') result = { list: [{ id: 'allowed', name: 'example.com' }, { id: 'other', name: 'other.com' }] };
     if (method === 'x:Account/query') result = { ids: ['employee', 'admin', 'outside'] };
-    if (method === 'x:Account/get') result = { list: args.ids?.length === 1 ? [options.target ?? employee] : [
+    if (method === 'x:Account/get') result = { state: 'v1', list: args.ids?.length === 1 ? [options.target ?? employee] : [
       { ...employee, aliases },
       { ...employee, id: 'admin', name: 'admin', roles: { '@type': 'Admin' }, aliases: { protected: { name: 'office', domainId: 'allowed' } } },
       { ...employee, id: 'outside', domainId: 'other' },
@@ -97,6 +97,21 @@ describe('employee lifecycle payloads', () => {
   it('changes quota and only the password secret, preserving MFA and app passwords', async () => {
     const { manager, calls } = fixture(); await manager.authorize(); await manager.mutate({ action: 'update', id: 'employee', quotaBytes: 3 * 1024 ** 3, password: 'Replacement-pass-123' });
     expect(calls.at(-1)?.[1].update).toEqual({ employee: { 'quotas/maxDiskQuota': 3 * 1024 ** 3, 'credentials/main~1key/secret': 'Replacement-pass-123' } });
+  });
+  it('removes only the requested alias keys from the current mailbox revision', async () => {
+    const { manager, calls } = fixture({ target: { ...employee, aliases: { ...aliases, 'other/key~': { name: 'other', domainId: 'allowed' } } } });
+    await manager.authorize();
+    const input = validateMailboxInput({ action: 'update', id: 'employee', removeAliases: ['OTHER@example.com', 'other@example.com'] });
+    await expect(manager.mutate(input)).resolves.toEqual({ id: 'employee', removedAliases: ['other@example.com'] });
+    expect(calls.at(-1)?.[1]).toMatchObject({ ifInState: 'v1', update: { employee: { 'aliases/other~1key~0': null } } });
+    expect(calls.at(-1)?.[1].update).toEqual({ employee: { 'aliases/other~1key~0': null } });
+  });
+  it.each(['private@other.com', 'employee@example.com', 'missing@example.com'])('rejects an out-of-scope or stale selection %s without removing any alias', async address => {
+    const { manager, calls } = fixture({ target: { ...employee, aliases } });
+    await manager.authorize();
+    const input = validateMailboxInput({ action: 'update', id: 'employee', removeAliases: ['contact@example.com', address] });
+    await expect(manager.mutate(input)).rejects.toMatchObject({ code: 'alias_not_found' });
+    expect(calls.some(([method]) => method === 'x:Account/set')).toBe(false);
   });
   it('disables with zero effective permissions and preserves credentials, then restores inherited user permissions', async () => {
     const { manager, calls } = fixture(); await manager.authorize(); await manager.mutate({ action: 'disable', id: 'employee' });

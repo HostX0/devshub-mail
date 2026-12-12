@@ -57,10 +57,32 @@ describe('employee mailbox controls', () => {
   });
   it('leaves the existing password untouched when editing without a replacement', async () => {
     render(<MailboxesPage />); await screen.findByText('employee@example.com'); fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
+    fireEvent.change(screen.getByLabelText('اسم الموظف'), { target: { value: 'New name' } });
     fireEvent.click(screen.getByRole('button', { name: 'حفظ التعديلات' }));
     await waitFor(() => expect(api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
     const call = api.mock.calls.find(([, init]) => init?.method === 'POST')!;
-    expect(JSON.parse(call[1].body)).toEqual({ action: 'update', id: 'employee', displayName: 'Employee', quotaBytes: 1024 ** 3 });
+    expect(JSON.parse(call[1].body)).toEqual({ action: 'update', id: 'employee', displayName: 'New name' });
+  });
+  it('lets the administrator select and undo alias removals before saving', async () => {
+    api.mockResolvedValueOnce(Response.json({
+      domains: ['example.com'],
+      mailboxes: [{ ...employee, quotaBytes: 0, aliases: ['contact@example.com', 'info@example.com'] }],
+    }));
+    render(<MailboxesPage />);
+    await screen.findByText('employee@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
+    const contact = screen.getByRole('checkbox', { name: 'contact@example.com' });
+    const info = screen.getByRole('checkbox', { name: 'info@example.com' });
+    const save = screen.getByRole('button', { name: 'حفظ التعديلات' });
+    expect(save).toBeDisabled();
+    fireEvent.click(contact);
+    fireEvent.click(info);
+    fireEvent.click(info);
+    expect(api).toHaveBeenCalledTimes(1);
+    fireEvent.click(save);
+    await waitFor(() => expect(api.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+    const call = api.mock.calls.find(([, init]) => init?.method === 'POST')!;
+    expect(JSON.parse(call[1].body)).toEqual({ action: 'update', id: 'employee', removeAliases: ['contact@example.com'] });
   });
   it('sends disable directly and shows an actionable server error', async () => {
     api.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === 'POST' ? Response.json({ code: 'mailbox_change_failed', error: 'Storage unavailable. Refresh and retry.' }, { status: 409 }) : Response.json({ domains: ['example.com'], mailboxes: [employee] }));

@@ -36,7 +36,12 @@ export async function POST(request: NextRequest) {
     const input = validateMailboxInput(data);
     const { m, actor } = await manager(request);
     const result = await m.mutate(input);
-    await auditLog(`mailbox.${input.action}`, { actor, id: result.id, ...(result.email ? { email: result.email } : {}), ...(input.quotaBytes !== undefined ? { quotaBytes: input.quotaBytes } : {}), passwordChanged: input.password !== undefined }, getClientIP(request));
+    await auditLog(`mailbox.${input.action}`, {
+      actor, id: result.id, ...(result.email ? { email: result.email } : {}),
+      ...(input.quotaBytes !== undefined ? { quotaBytes: input.quotaBytes } : {}),
+      ...(result.removedAliases ? { removedAliases: result.removedAliases } : {}),
+      passwordChanged: input.password !== undefined,
+    }, getClientIP(request));
     return NextResponse.json({ ok: true, ...result }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) { return errorResponse(error); }
 }

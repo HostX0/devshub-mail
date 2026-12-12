@@ -29,6 +29,7 @@ function failureText(failure: MailboxFailure, t: Translate): string {
     'Use a password from 12 to 256 characters.': 'استخدم كلمة مرور تتكوّن من 12 إلى 256 حرفاً.',
     'Unexpected fields for this action.': 'تحتوي البيانات على حقول لا تناسب هذا الإجراء. حدّث الصفحة وحاول مجدداً.',
     'Choose a change to save.': 'أدخل التعديل المطلوب حفظه.',
+    'Choose valid aliases to remove from this mailbox.': 'اختر عناوين بديلة صالحة لإزالتها من هذا الصندوق.',
     'Enter a valid mailbox request.': 'تحقّق من بيانات الحساب وحاول مجدداً.',
   };
   if (failure.code === 'invalid_input' && failure.error && inputErrors[failure.error]) {
@@ -44,6 +45,7 @@ function failureText(failure: MailboxFailure, t: Translate): string {
     case 'permission_denied': return t('You do not have permission to manage these mailboxes. Contact your system administrator.', 'ليست لديك صلاحية إدارة هذه الحسابات. تواصل مع مسؤول النظام.');
     case 'address_in_use': return t('This address already has a mailbox. Choose another address.', 'لهذا العنوان صندوق بريد موجود. اختر عنواناً آخر.');
     case 'address_is_alias': return t('This address is already an alias. Choose another address, or remove the alias before creating a separate mailbox at this address.', 'هذا العنوان مستخدم كعنوان بديل. اختر عنواناً آخر أو أزل العنوان البديل أولاً لإنشاء صندوق مستقل بهذا العنوان.');
+    case 'alias_not_found': return t('An alias changed since you opened Edit. Refresh the list and reopen Edit.', 'تغيّر أحد العناوين البديلة منذ فتح التعديل. حدّث القائمة وافتح التعديل مرة أخرى.');
     case 'mailbox_change_failed': return t('The change could not be saved. Check the email address and available storage, then refresh and retry.', 'تعذّر حفظ التغيير. تحقّق من عنوان البريد والمساحة المتاحة، ثم حدّث الصفحة وحاول مجدداً.');
     case 'untrusted_server':
     case 'not_configured':
@@ -79,6 +81,11 @@ export function MailboxesPage() {
   const [quota, setQuota] = useState('1');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [aliasesToRemove, setAliasesToRemove] = useState<string[]>([]);
+  const quotaBytes = Math.round(Number(quota) * GiB);
+  const quotaChanged = editing !== null && quotaBytes !== editing.quotaBytes;
+  const nameChanged = editing !== null && displayName.trim() !== editing.displayName;
+  const hasEdits = quotaChanged || nameChanged || !!password || aliasesToRemove.length > 0;
   const address = `${name.trim()}@${domain}`.toLowerCase();
   const existingMailbox = rows.find(row => row.email.toLowerCase() === address);
   const aliasMailbox = rows.find(row => row.aliases?.some(alias => alias.toLowerCase() === address));
@@ -107,7 +114,7 @@ export function MailboxesPage() {
     finally { clearTimeout(timeout); setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
-  const clear = () => { setEditing(null); setName(''); setDisplayName(''); setQuota('1'); setPassword(''); setShowPassword(false); };
+  const clear = () => { setEditing(null); setName(''); setDisplayName(''); setQuota('1'); setPassword(''); setShowPassword(false); setAliasesToRemove([]); };
   async function change(input: MailboxInput): Promise<boolean> {
     setBusy(true); setError(null); setSaved(false);
     const controller = new AbortController();
@@ -125,7 +132,7 @@ export function MailboxesPage() {
     if (!await confirm({ title: t('Delete employee mailbox', 'حذف بريد الموظف'), message: t(`Permanently delete ${row.email}, its mailbox and all its messages?`, `حذف ${row.email} وصندوقه ورسائله نهائياً؟`), confirmText: t('Delete permanently', 'حذف نهائياً'), cancelText: t('Cancel', 'إلغاء'), variant: 'destructive' })) return;
     if (await change({ action: 'delete', id: row.id }) && editing?.id === row.id) clear();
   }
-  function edit(row: MailboxRow) { setEditing(row); setDisplayName(row.displayName); setQuota(String(row.quotaBytes / GiB)); setPassword(''); setShowPassword(false); setSaved(false); }
+  function edit(row: MailboxRow) { setEditing(row); setDisplayName(row.displayName); setQuota(String(row.quotaBytes / GiB)); setPassword(''); setShowPassword(false); setAliasesToRemove([]); setSaved(false); }
   function generatePassword() {
     const bytes = new Uint8Array(24); crypto.getRandomValues(bytes);
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
@@ -133,10 +140,15 @@ export function MailboxesPage() {
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy || (!editing && addressConflict)) return;
-    const quotaBytes = Math.round(Number(quota) * GiB);
-    if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1024 ** 2) { setError({ code: 'invalid_quota' }); return; }
-    const input: MailboxInput = editing ? { action: 'update', id: editing.id, displayName, quotaBytes, ...(password ? { password } : {}) } : { action: 'create', email: address, displayName, quotaBytes, password };
+    if (busy || (editing ? !hasEdits : !!addressConflict)) return;
+    if ((!editing || quotaChanged) && (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1024 ** 2)) { setError({ code: 'invalid_quota' }); return; }
+    const input: MailboxInput = editing ? {
+      action: 'update', id: editing.id,
+      ...(nameChanged ? { displayName } : {}),
+      ...(quotaChanged ? { quotaBytes } : {}),
+      ...(password ? { password } : {}),
+      ...(aliasesToRemove.length ? { removeAliases: aliasesToRemove } : {}),
+    } : { action: 'create', email: address, displayName, quotaBytes, password };
     if (await change(input)) clear();
   }
   return <div dir={dir}>
@@ -157,12 +169,23 @@ export function MailboxesPage() {
       </>}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-2 text-sm"><span>{t('Employee name', 'اسم الموظف')}</span><Input maxLength={120} value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={busy} /></label>
-        <label className="space-y-2 text-sm"><span>{t('Mailbox storage (GiB)', 'مساحة الصندوق (جيبيبايت)')}</span><Input dir="ltr" type="number" required min={0.000977} max={1048576} step="any" value={quota} onChange={e => setQuota(e.target.value)} disabled={busy} /><span className="text-xs text-muted-foreground">{t('1 GiB = 1024 MiB. This is the maximum storage per employee.', '1 جيبيبايت = 1024 ميبيبايت. المساحة حد أقصى لكل موظف.')}</span></label>
+        <label className="space-y-2 text-sm"><span>{t('Mailbox storage (GiB)', 'مساحة الصندوق (جيبيبايت)')}</span><Input dir="ltr" type="number" required min={editing && !quotaChanged ? undefined : 1 / 1024} max={editing && !quotaChanged ? undefined : 1048576} step="any" value={quota} onChange={e => setQuota(e.target.value)} disabled={busy} /><span className="text-xs text-muted-foreground">{t('1 GiB = 1024 MiB. This is the maximum storage per employee.', '1 جيبيبايت = 1024 ميبيبايت. المساحة حد أقصى لكل موظف.')}</span></label>
       </div>
       <label className="block space-y-2 text-sm"><span>{editing ? t('New password — leave blank to keep the current password', 'كلمة مرور جديدة — اتركها فارغة للإبقاء على الحالية') : t('Password', 'كلمة المرور')}</span><Input dir="ltr" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={12} maxLength={256} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></label>
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={generatePassword} disabled={busy}>{t('Generate password', 'توليد كلمة مرور')}</Button><Button type="button" variant="ghost" onClick={() => setShowPassword(v => !v)} disabled={busy}>{showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}</Button></div>
       {editing && password && <p className="text-sm text-muted-foreground">{t('The password changes without affecting other authentication settings or app passwords.', 'تتغير كلمة المرور مع الإبقاء على إعدادات المصادقة الإضافية ومفاتيح التطبيق.')}</p>}
-      <div className="flex gap-2"><Button type="submit" disabled={busy || (!editing && !!addressConflict)}>{busy ? t('Saving…', 'جارٍ الحفظ…') : editing ? t('Save changes', 'حفظ التعديلات') : t('Create mailbox', 'إنشاء البريد')}</Button>{editing && <Button type="button" variant="ghost" onClick={clear} disabled={busy}>{t('Cancel edit', 'إلغاء التعديل')}</Button>}</div>
+      {!!editing?.aliases?.length && <fieldset className="space-y-2" disabled={busy}>
+        <legend className="text-sm font-semibold">{t('Remove aliases', 'إزالة العناوين البديلة')}</legend>
+        <p className="text-sm text-muted-foreground">{t('After saving, new mail to the selected addresses stops reaching this inbox. Existing messages stay here.', 'بعد الحفظ، يتوقف وصول الرسائل الجديدة المرسلة إلى العناوين المحددة. تبقى الرسائل السابقة في الصندوق.')}</p>
+        {editing.aliases.map(alias => <label className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm" key={alias}>
+          <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={aliasesToRemove.includes(alias)} onChange={e => {
+            const checked = e.target.checked;
+            setAliasesToRemove(current => checked ? [...current, alias] : current.filter(address => address !== alias));
+          }} />
+          <bdi dir="ltr" className="break-all">{alias}</bdi>
+        </label>)}
+      </fieldset>}
+      <div className="flex gap-2"><Button type="submit" disabled={busy || (editing ? !hasEdits : !!addressConflict)}>{busy ? t('Saving…', 'جارٍ الحفظ…') : editing ? t('Save changes', 'حفظ التعديلات') : t('Create mailbox', 'إنشاء البريد')}</Button>{editing && <Button type="button" variant="ghost" onClick={clear} disabled={busy}>{t('Cancel edit', 'إلغاء التعديل')}</Button>}</div>
     </form>}
     <section className="rounded-xl border border-border bg-card p-5" aria-label={t('Employee accounts', 'حسابات الموظفين')}>
       <h2 className="mb-4 text-lg font-semibold">{t('Employee accounts', 'حسابات الموظفين')}</h2>
