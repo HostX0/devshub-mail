@@ -5,9 +5,10 @@ export class MailboxAdminError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
 type Obj = Record<string, unknown>;
-type Account = Obj & { id: string; name: string; domainId: string; roles?: Obj; permissions?: Obj; quotas?: Obj };
+type Alias = { name: string; domainId: string };
+type Account = Obj & { id: string; name: string; domainId: string; roles?: Obj; permissions?: Obj; quotas?: Obj; aliases?: Record<string, Alias> };
 type Domain = { id: string; name: string };
-export type MailboxRow = { id: string; email: string; displayName: string; quotaBytes: number; disabled: boolean };
+export type MailboxRow = { id: string; email: string; displayName: string; quotaBytes: number; disabled: boolean; aliases?: string[] };
 export type MailboxInput = { action: 'create' | 'update' | 'disable' | 'enable' | 'delete'; id?: string; email?: string; displayName?: string; quotaBytes?: number; password?: string };
 const fail = (message: string): never => { throw new MailboxAdminError(400, 'invalid_input', message); };
 const isObject = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -82,22 +83,45 @@ export class MailboxManager {
     const d = await this.call('x:Domain/get', {});
     this.domains = (d.list as Domain[] ?? []).filter(x => this.allowed.includes(x.name.toLowerCase()));
   }
-  private async accounts(): Promise<Account[]> {
+  private async directoryAccounts(): Promise<Account[]> {
     const rows: Account[] = [];
     for (let position = 0; position < 10000; position += 100) {
       const q = await this.call('x:Account/query', { position, limit: 100 });
       const ids = q.ids as string[] ?? [];
       if (!ids.length) return rows;
-      const got = await this.call('x:Account/get', { ids });
-      rows.push(...((got.list as Account[] ?? []).filter(a => this.domains.some(d => d.id === a.domainId) && isEmployeeAccount(a))));
+      const got = await this.call('x:Account/get', {
+        ids, properties: ['id', '@type', 'name', 'domainId', 'description', 'roles', 'permissions', 'quotas', 'memberGroupIds', 'aliases'],
+      });
+      rows.push(...(got.list as Account[] ?? []));
       if (ids.length < 100) return rows;
     }
     throw new MailboxAdminError(422, 'too_many_accounts', 'This mail server has too many accounts for this panel. Use the Stalwart administration console.');
   }
+  private async accounts(): Promise<Account[]> {
+    return (await this.directoryAccounts()).filter(a => this.domains.some(d => d.id === a.domainId) && isEmployeeAccount(a));
+  }
+  private async assertAddressAvailable(name: string, domainId: string) {
+    const accounts = await this.directoryAccounts();
+    if (accounts.some(a => a.domainId === domainId && a.name.toLowerCase() === name)) {
+      throw new MailboxAdminError(409, 'address_in_use', 'This address already has a mailbox. Choose another address.');
+    }
+    if (accounts.some(a => Object.values(a.aliases ?? {}).some(alias => alias.domainId === domainId && alias.name.toLowerCase() === name))) {
+      throw new MailboxAdminError(409, 'address_is_alias', 'This address is an alias. Choose a different address, or remove the alias before creating a mailbox at that address.');
+    }
+  }
   async list(): Promise<{ domains: string[]; mailboxes: MailboxRow[] }> {
-    return { domains: this.domains.map(d => d.name), mailboxes: (await this.accounts()).map(a => ({
-      id: a.id, email: `${a.name}@${this.domains.find(d => d.id === a.domainId)!.name}`, displayName: String(a.description ?? ''), quotaBytes: Number(a.quotas?.maxDiskQuota ?? 0), disabled: disabled(a),
-    })) };
+    const names = new Map(this.domains.map(domain => [domain.id, domain.name]));
+    return { domains: this.domains.map(d => d.name), mailboxes: (await this.accounts()).map(a => {
+      const aliases: string[] = [];
+      for (const alias of Object.values(a.aliases ?? {})) {
+        const domain = names.get(alias.domainId);
+        if (domain) aliases.push(`${alias.name}@${domain}`);
+      }
+      return {
+        id: a.id, email: `${a.name}@${names.get(a.domainId)!}`, displayName: String(a.description ?? ''),
+        quotaBytes: Number(a.quotas?.maxDiskQuota ?? 0), disabled: disabled(a), aliases,
+      };
+    }) };
   }
   async signatures(id: string) {
     const target = (await this.accounts()).find(account => account.id === id);
@@ -134,6 +158,7 @@ export class MailboxManager {
       const [name, domain] = input.email!.split('@');
       const target = this.domains.find(d => d.name.toLowerCase() === domain);
       if (!target) throw new MailboxAdminError(403, 'domain_not_allowed', 'Choose one of the configured employee email domains.');
+      await this.assertAddressAvailable(name, target.id);
       const result = await this.call('x:Account/set', { create: { employee: {
         '@type': 'User', name, domainId: target.id, description: input.displayName ?? '', roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' },
         credentials: { '0': { '@type': 'Password', secret: input.password } }, quotas: { maxDiskQuota: input.quotaBytes },

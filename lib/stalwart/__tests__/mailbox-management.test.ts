@@ -3,6 +3,7 @@ import { allowedMailboxDomains, isEmployeeAccount, MailboxManager, validateMailb
 import type { StalwartCredentials } from '../credentials';
 const credentials: StalwartCredentials = { serverUrl: 'https://mail.example.com', authHeader: 'Basic OWNER', username: 'owner@example.com', accountName: 'owner@example.com', hasSessionCookie: true, slot: 0, trusted: true };
 const employee = { id: 'employee', '@type': 'User', name: 'employee', domainId: 'allowed', description: 'Employee', roles: { '@type': 'User' }, permissions: { '@type': 'Inherit' }, quotas: { maxDiskQuota: 1024 ** 3 }, credentials: { 'main/key': { '@type': 'Password', secret: 'MASKED', otpUrl: 'MASKED' }, app: { '@type': 'AppPassword', secret: 'MASKED' } } };
+const aliases = { visible: { name: 'contact', domainId: 'allowed' }, hidden: { name: 'private', domainId: 'other' } };
 function fixture(options: { deny?: boolean; target?: Record<string, unknown>; failSet?: boolean; unknown?: boolean } = {}) {
   const calls: Array<[string, Record<string, unknown>]> = [];
   const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -12,7 +13,11 @@ function fixture(options: { deny?: boolean; target?: Record<string, unknown>; fa
     if (method === 'x:Tenant/query' && (options.deny || options.unknown)) return Response.json({ methodResponses: [['error', { type: options.unknown ? 'unknownMethod' : 'forbidden' }, tag]] });
     if (method === 'x:Domain/get') result = { list: [{ id: 'allowed', name: 'example.com' }, { id: 'other', name: 'other.com' }] };
     if (method === 'x:Account/query') result = { ids: ['employee', 'admin', 'outside'] };
-    if (method === 'x:Account/get') result = { list: args.ids?.length === 1 ? [options.target ?? employee] : [employee, { ...employee, id: 'admin', roles: { '@type': 'Admin' } }, { ...employee, id: 'outside', domainId: 'other' }] };
+    if (method === 'x:Account/get') result = { list: args.ids?.length === 1 ? [options.target ?? employee] : [
+      { ...employee, aliases },
+      { ...employee, id: 'admin', name: 'admin', roles: { '@type': 'Admin' }, aliases: { protected: { name: 'office', domainId: 'allowed' } } },
+      { ...employee, id: 'outside', domainId: 'other' },
+    ] };
     if (method === 'Identity/get') result = { state: 'v1', list: [{ id: 'sig', email: 'employee@example.com', htmlSignature: '<b>Existing</b>', textSignature: 'Existing' }] };
     if (method === 'Identity/set') result = { updated: { sig: null } };
     if (method === 'x:Account/set') result = options.failSet ? { notCreated: { employee: { type: 'invalidProperties', description: 'sensitive upstream message' } } } : args.create ? { created: { employee: { id: 'new' } } } : args.destroy ? { destroyed: args.destroy } : { updated: { employee: null } };
@@ -58,7 +63,18 @@ describe('super-admin authority and domain boundaries', () => {
   it('lists only ordinary employees in allowed domains and never returns secrets', async () => {
     const { manager } = fixture(); await manager.authorize(); const result = await manager.list();
     expect(result.domains).toEqual(['example.com']); expect(result.mailboxes.map(m => m.email)).toEqual(['employee@example.com']);
+    expect(result.mailboxes[0].aliases).toEqual(['contact@example.com']);
     expect(JSON.stringify(result)).not.toMatch(/MASKED|credentials|OWNER/);
+  });
+  it.each([
+    ['Contact@example.com', 'address_is_alias'],
+    ['Office@example.com', 'address_is_alias'],
+    ['EMPLOYEE@example.com', 'address_in_use'],
+  ])('rejects reserved address %s without attempting to write', async (email, code) => {
+    const { manager, calls } = fixture(); await manager.authorize();
+    const input = validateMailboxInput({ action: 'create', email, quotaBytes: 1024 ** 3, password: 'Strong-pass-1234' });
+    await expect(manager.mutate(input)).rejects.toMatchObject({ status: 409, code });
+    expect(calls.some(([method]) => method === 'x:Account/set')).toBe(false);
   });
   it('rejects an address in another domain before calling Account/set', async () => {
     const { manager, calls } = fixture(); await manager.authorize();

@@ -37,6 +37,24 @@ describe('employee mailbox controls', () => {
     expect(JSON.parse(call[1].body)).toEqual({ action: 'create', email: 'new@example.com', displayName: 'New employee', quotaBytes: 2.5 * 1024 ** 3, password: 'New-strong-password' });
     await waitFor(() => expect(screen.getByLabelText('كلمة المرور')).toHaveValue(''));
   });
+  it('shows the owner of an alias as soon as its address is entered', async () => {
+    api.mockResolvedValueOnce(Response.json({
+      domains: ['example.com'],
+      mailboxes: [{ ...employee, aliases: ['contact@example.com'] }],
+    }));
+    render(<MailboxesPage />);
+    await screen.findByText('contact@example.com');
+    const address = screen.getByLabelText('اسم البريد قبل @');
+    const create = screen.getByRole('button', { name: 'إنشاء البريد' });
+    fireEvent.change(address, { target: { value: 'Contact' } });
+    expect(screen.getByRole('status')).toHaveTextContent(/contact@example.com.*كعنوان بديل لـ employee@example.com/);
+    expect(address).toHaveAttribute('aria-invalid', 'true');
+    expect(create).toBeDisabled();
+    fireEvent.change(address, { target: { value: 'new' } });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(create).toBeEnabled();
+    expect(api).toHaveBeenCalledTimes(1);
+  });
   it('leaves the existing password untouched when editing without a replacement', async () => {
     render(<MailboxesPage />); await screen.findByText('employee@example.com'); fireEvent.click(screen.getByRole('button', { name: 'تعديل' }));
     fireEvent.click(screen.getByRole('button', { name: 'حفظ التعديلات' }));

@@ -42,6 +42,8 @@ function failureText(failure: MailboxFailure, t: Translate): string {
     case 'upstream_failed': return t('The mail server refused the request. Contact your system administrator.', 'رفض خادم البريد الطلب. تواصل مع مسؤول النظام.');
     case 'unsupported_server': return t('Mailbox management requires Stalwart 1.1 or newer.', 'تتطلب إدارة الحسابات الإصدار 1.1 أو أحدث من خادم البريد ستالوارت.');
     case 'permission_denied': return t('You do not have permission to manage these mailboxes. Contact your system administrator.', 'ليست لديك صلاحية إدارة هذه الحسابات. تواصل مع مسؤول النظام.');
+    case 'address_in_use': return t('This address already has a mailbox. Choose another address.', 'لهذا العنوان صندوق بريد موجود. اختر عنواناً آخر.');
+    case 'address_is_alias': return t('This address is already an alias. Choose another address, or remove the alias before creating a separate mailbox at this address.', 'هذا العنوان مستخدم كعنوان بديل. اختر عنواناً آخر أو أزل العنوان البديل أولاً لإنشاء صندوق مستقل بهذا العنوان.');
     case 'mailbox_change_failed': return t('The change could not be saved. Check the email address and available storage, then refresh and retry.', 'تعذّر حفظ التغيير. تحقّق من عنوان البريد والمساحة المتاحة، ثم حدّث الصفحة وحاول مجدداً.');
     case 'untrusted_server':
     case 'not_configured':
@@ -77,6 +79,19 @@ export function MailboxesPage() {
   const [quota, setQuota] = useState('1');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const address = `${name.trim()}@${domain}`.toLowerCase();
+  const existingMailbox = rows.find(row => row.email.toLowerCase() === address);
+  const aliasMailbox = rows.find(row => row.aliases?.some(alias => alias.toLowerCase() === address));
+  const addressConflict = existingMailbox || aliasMailbox;
+  const conflictText = existingMailbox
+    ? failureText({ code: 'address_in_use' }, t)
+    : aliasMailbox && t(
+      `${address} is already an alias for ${aliasMailbox.email}. Mail sent to it goes to that mailbox. Choose another address, or remove the alias first to create a separate mailbox at this address.`,
+      `العنوان ${address} مستخدم كعنوان بديل لـ ${aliasMailbox.email}، وتصل رسائله إلى ذلك الصندوق. اختر عنواناً آخر أو أزل العنوان البديل أولاً لإنشاء صندوق مستقل بهذا العنوان.`,
+    );
+  function clearAddressError() {
+    if (error?.code === 'address_in_use' || error?.code === 'address_is_alias') setError(null);
+  }
   const refresh = useCallback(async () => {
     setLoading(true);
     const controller = new AbortController();
@@ -118,9 +133,10 @@ export function MailboxesPage() {
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy || (!editing && addressConflict)) return;
     const quotaBytes = Math.round(Number(quota) * GiB);
     if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1024 ** 2) { setError({ code: 'invalid_quota' }); return; }
-    const input: MailboxInput = editing ? { action: 'update', id: editing.id, displayName, quotaBytes, ...(password ? { password } : {}) } : { action: 'create', email: `${name}@${domain}`, displayName, quotaBytes, password };
+    const input: MailboxInput = editing ? { action: 'update', id: editing.id, displayName, quotaBytes, ...(password ? { password } : {}) } : { action: 'create', email: address, displayName, quotaBytes, password };
     if (await change(input)) clear();
   }
   return <div dir={dir}>
@@ -129,10 +145,16 @@ export function MailboxesPage() {
     {saved && <p role="status" className="mb-4 text-sm text-success">{t('The change was saved successfully.', 'تم حفظ التغيير بنجاح.')}</p>}
     {domains.length > 0 && <form onSubmit={submit} className="mb-6 space-y-4 rounded-xl border border-border bg-card p-5">
       <h2 className="text-lg font-semibold">{editing ? t(`Edit ${editing.email}`, `تعديل ${editing.email}`) : t('Create employee mailbox', 'إنشاء بريد موظف')}</h2>
-      {!editing && <div className="grid gap-4 sm:grid-cols-2">
-        <label className="space-y-2 text-sm"><span>{t('Email name before @', 'اسم البريد قبل @')}</span><Input dir="ltr" required autoComplete="off" maxLength={64} pattern="[a-zA-Z0-9][a-zA-Z0-9._+\-]*" value={name} onChange={e => setName(e.target.value)} placeholder={t('employee.name', 'اسم البريد بالأحرف الإنجليزية')} disabled={busy} /></label>
-        <label className="space-y-2 text-sm"><span>{t('Domain', 'النطاق')}</span><select aria-label={t('Domain', 'النطاق')} dir="ltr" className="h-10 w-full rounded-md border border-input bg-background px-3" value={domain} onChange={e => setDomain(e.target.value)} disabled={busy}>{domains.map(d => <option key={d}>{d}</option>)}</select></label>
-      </div>}
+      {!editing && <>
+        <p className="text-sm text-muted-foreground">{t('A mailbox has its own sign-in and inbox. An alias is another address for an existing mailbox.', 'صندوق البريد له تسجيل دخول ووارد مستقلان. العنوان البديل هو عنوان إضافي لصندوق موجود.')}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-2 text-sm"><span>{t('Email name before @', 'اسم البريد قبل @')}</span><Input dir="ltr" required autoComplete="off" maxLength={64} pattern="[a-zA-Z0-9][a-zA-Z0-9._+\-]*" value={name} onChange={e => { setName(e.target.value); clearAddressError(); }} placeholder={t('employee.name', 'اسم البريد بالأحرف الإنجليزية')} disabled={busy} aria-invalid={!!addressConflict} aria-describedby={addressConflict ? 'mailbox-address-conflict' : undefined} /></label>
+          <label className="space-y-2 text-sm"><span>{t('Domain', 'النطاق')}</span><select aria-label={t('Domain', 'النطاق')} dir="ltr" className="h-10 w-full rounded-md border border-input bg-background px-3" value={domain} onChange={e => { setDomain(e.target.value); clearAddressError(); }} disabled={busy}>{domains.map(d => <option key={d}>{d}</option>)}</select></label>
+        </div>
+        <div role="status">
+          {addressConflict && <p id="mailbox-address-conflict" className="break-words rounded-md border border-destructive/40 p-3 text-sm text-destructive">{conflictText}</p>}
+        </div>
+      </>}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-2 text-sm"><span>{t('Employee name', 'اسم الموظف')}</span><Input maxLength={120} value={displayName} onChange={e => setDisplayName(e.target.value)} disabled={busy} /></label>
         <label className="space-y-2 text-sm"><span>{t('Mailbox storage (GiB)', 'مساحة الصندوق (جيبيبايت)')}</span><Input dir="ltr" type="number" required min={0.000977} max={1048576} step="any" value={quota} onChange={e => setQuota(e.target.value)} disabled={busy} /><span className="text-xs text-muted-foreground">{t('1 GiB = 1024 MiB. This is the maximum storage per employee.', '1 جيبيبايت = 1024 ميبيبايت. المساحة حد أقصى لكل موظف.')}</span></label>
@@ -140,14 +162,16 @@ export function MailboxesPage() {
       <label className="block space-y-2 text-sm"><span>{editing ? t('New password — leave blank to keep the current password', 'كلمة مرور جديدة — اتركها فارغة للإبقاء على الحالية') : t('Password', 'كلمة المرور')}</span><Input dir="ltr" type={showPassword ? 'text' : 'password'} autoComplete="new-password" required={!editing} minLength={12} maxLength={256} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></label>
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={generatePassword} disabled={busy}>{t('Generate password', 'توليد كلمة مرور')}</Button><Button type="button" variant="ghost" onClick={() => setShowPassword(v => !v)} disabled={busy}>{showPassword ? t('Hide password', 'إخفاء كلمة المرور') : t('Show password', 'إظهار كلمة المرور')}</Button></div>
       {editing && password && <p className="text-sm text-muted-foreground">{t('The password changes without affecting other authentication settings or app passwords.', 'تتغير كلمة المرور مع الإبقاء على إعدادات المصادقة الإضافية ومفاتيح التطبيق.')}</p>}
-      <div className="flex gap-2"><Button type="submit" disabled={busy}>{busy ? t('Saving…', 'جارٍ الحفظ…') : editing ? t('Save changes', 'حفظ التعديلات') : t('Create mailbox', 'إنشاء البريد')}</Button>{editing && <Button type="button" variant="ghost" onClick={clear} disabled={busy}>{t('Cancel edit', 'إلغاء التعديل')}</Button>}</div>
+      <div className="flex gap-2"><Button type="submit" disabled={busy || (!editing && !!addressConflict)}>{busy ? t('Saving…', 'جارٍ الحفظ…') : editing ? t('Save changes', 'حفظ التعديلات') : t('Create mailbox', 'إنشاء البريد')}</Button>{editing && <Button type="button" variant="ghost" onClick={clear} disabled={busy}>{t('Cancel edit', 'إلغاء التعديل')}</Button>}</div>
     </form>}
     <section className="rounded-xl border border-border bg-card p-5" aria-label={t('Employee accounts', 'حسابات الموظفين')}>
       <h2 className="mb-4 text-lg font-semibold">{t('Employee accounts', 'حسابات الموظفين')}</h2>
       {loading && <p role="status">{t('Loading accounts…', 'جارٍ تحميل الحسابات…')}</p>}
       {!loading && !rows.length && <p className="text-sm text-muted-foreground">{t('There are no employee mailboxes available to manage. Administrator accounts are protected and are not listed here.', 'لا توجد صناديق موظفين متاحة للإدارة. حسابات الإدارة محمية ولا تظهر هنا.')}</p>}
       <div className="divide-y divide-border">{rows.map(row => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <div className="min-w-0"><p className="break-all font-medium" dir="ltr">{row.email}</p><p className="text-sm text-muted-foreground">{row.displayName} · {(row.quotaBytes / GiB).toLocaleString('en-US', { maximumFractionDigits: 3 })} {t('GiB', 'جيبيبايت')} · {row.disabled ? t('Disabled', 'معطّل') : t('Active', 'فعّال')}</p></div>
+        <div className="min-w-0"><p className="break-all font-medium" dir="ltr">{row.email}</p><p className="text-sm text-muted-foreground">{row.displayName} · {(row.quotaBytes / GiB).toLocaleString('en-US', { maximumFractionDigits: 3 })} {t('GiB', 'جيبيبايت')} · {row.disabled ? t('Disabled', 'معطّل') : t('Active', 'فعّال')}</p>
+          {!!row.aliases?.length && <p className="mt-1 break-words text-sm text-muted-foreground">{t('Aliases', 'العناوين البديلة')} · <bdi dir="ltr">{row.aliases.join(', ')}</bdi></p>}
+        </div>
         <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy || !!signatureMailbox} onClick={() => setSignatureMailbox(row)}>{t('Signatures', 'التواقيع')}</Button><Button size="sm" variant="outline" onClick={() => edit(row)} disabled={busy}>{t('Edit', 'تعديل')}</Button><Button size="sm" variant="outline" onClick={() => void change({ action: row.disabled ? 'enable' : 'disable', id: row.id })} disabled={busy}>{row.disabled ? t('Enable', 'تفعيل') : t('Disable', 'تعطيل')}</Button><Button size="sm" variant="destructive" disabled={busy} onClick={() => void remove(row)}>{t('Delete', 'حذف')}</Button></div>
       </div>)}</div>
     </section>
